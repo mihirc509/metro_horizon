@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCw, X } from 'lucide-react';
+import { Analytics } from '@vercel/analytics/react';
 import { GarageDrawer } from './components/GarageDrawer';
 import { GameHud } from './components/GameHud';
 import { StatusModal } from './components/StatusModal';
@@ -1350,6 +1351,7 @@ export default function App() {
           onReturnTitle={handleReturnTitle}
         />
       )}
+      <Analytics />
     </div>
   );
 }
