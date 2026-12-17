@@ -1,0 +1,8 @@
+{
+  "name": "Red Dunes: Dubai 4x4",
+  "description": "3D open-world street and offroad driving simulator featuring 9 realistic vehicles, 7-car racing, 6 worlds, custom performance tuning, realistic 4-wheel suspension physics, dynamic weather, and customizable engine audio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
