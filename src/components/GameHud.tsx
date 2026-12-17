@@ -12,7 +12,9 @@ import {
   Gauge,
   Globe,
   Lightbulb,
+  Maximize2,
   Megaphone,
+  Minimize2,
   Pause,
   RotateCcw,
   Shield,
@@ -37,7 +39,6 @@ import {
   PURE_HWY_LOOP,
   PURE_HWY_SPINE,
   REPAIR_BAY,
-  getPlaygroundFreeRoamGates,
 } from '../game/terrain';
 import {
   PLAYGROUND_SPECS,
@@ -50,9 +51,11 @@ interface GameHudProps {
   hud: HudSnapshot;
   muted: boolean;
   isTouchDevice: boolean;
+  isFullscreen: boolean;
   activeDrawer: 'none' | 'garage' | 'worlds' | 'weather' | 'audio';
   toastMessage: string | null;
   onToggleDrawer: (drawer: 'garage' | 'worlds' | 'weather' | 'audio') => void;
+  onToggleFullscreen: () => void;
   onRecoverRollover: () => void;
   onRepair: () => void;
   onHorn: (active: boolean) => void;
@@ -121,9 +124,11 @@ export function GameHud({
   hud,
   muted,
   isTouchDevice,
+  isFullscreen,
   activeDrawer,
   toastMessage,
   onToggleDrawer,
+  onToggleFullscreen,
   onRecoverRollover,
   onRepair,
   onHorn,
@@ -140,10 +145,7 @@ export function GameHud({
   const [cabinControlsOpen, setCabinControlsOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
 
-  const levelGates =
-    hud.playground !== 'desert_oasis'
-      ? (getPlaygroundFreeRoamGates(hud.playground) ?? getLevelById(hud.levelId).gates)
-      : getLevelById(hud.levelId).gates;
+  const levelGates = getLevelById(hud.levelId).gates;
   const rpmPct = Math.min(100, Math.max(0, ((hud.rpm - 750) / 6050) * 100));
   const gearLabel = hud.gear === -1 ? 'R' : hud.gear === 0 ? 'N' : String(hud.gear);
   const shiftLightActive =
@@ -223,134 +225,143 @@ export function GameHud({
           >
             <svg
               viewBox="0 0 100 100"
-              className="w-8 h-8 sm:w-12 sm:h-12 md:w-14 md:h-14 shrink-0 rounded-lg"
+              className="w-9 h-9 sm:w-12 sm:h-12 md:w-14 md:h-14 shrink-0 rounded-full overflow-hidden"
               style={{ backgroundColor: 'rgba(18, 23, 32, 0.96)' }}
               aria-label="Route Mini-Map"
             >
-              <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="0.9" />
-              <text x="50" y="9.5" textAnchor="middle" fill="#94a3b8" fontSize="7" fontFamily="Oxanium">
-                N
-              </text>
+              <defs>
+                <clipPath id="hud-minimap-clip">
+                  <circle cx="50" cy="50" r="43.5" />
+                </clipPath>
+              </defs>
 
-              {hud.playground === 'metro_city' ? (
-                <>
-                  <rect x={toMapCoord(132)} y="4" width={96 - toMapCoord(132)} height="92" fill="#0369a1" opacity="0.55" />
-                  <rect x={toMapCoord(-86)} y={toMapCoord(-80)} width={toMapCoord(-10) - toMapCoord(-86)} height={toMapCoord(-10) - toMapCoord(-80)} fill="#15803d" opacity="0.58" rx="1.5" />
-                  {[-96, 0, 96].map((ax) => (
-                    <line key={`ns_${ax}`} x1={toMapCoord(ax)} y1={toMapCoord(-210)} x2={toMapCoord(ax)} y2={toMapCoord(195)} stroke="#64748b" strokeWidth="2.6" />
-                  ))}
-                  {[-180, -90, 0, 90, 160].map((az) => (
-                    <line key={`ew_${az}`} x1={toMapCoord(-155)} y1={toMapCoord(az)} x2={toMapCoord(125)} y2={toMapCoord(az)} stroke="#64748b" strokeWidth="2.2" />
-                  ))}
-                  <line x1={toMapCoord(0)} y1={toMapCoord(-210)} x2={toMapCoord(0)} y2={toMapCoord(195)} stroke="#fbbf24" strokeWidth="0.6" strokeDasharray="1.8 1.8" />
-                </>
-              ) : hud.playground === 'pure_highway' ? (
-                <>
-                  <polyline points={PURE_HWY_LOOP_POLY} fill="none" stroke="#475569" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-                  <polyline points={PURE_HWY_SPINE_POLY} fill="none" stroke="#64748b" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-                  <polyline points={PURE_HWY_SPINE_POLY} fill="none" stroke="#fbbf24" strokeWidth="0.65" strokeDasharray="1.8 1.8" />
-                </>
-              ) : hud.playground === 'mud_highway' ? (
-                <>
-                  <polyline points={MUD_HWY_POLY} fill="none" stroke="#475569" strokeWidth="3.0" strokeLinecap="round" strokeLinejoin="round" />
-                  <polyline points={MUD_HWY_POLY} fill="none" stroke="#fbbf24" strokeWidth="0.6" strokeDasharray="1.8 1.8" />
-                  <circle cx="34" cy="36" r="8" fill="#5c4028" opacity="0.55" />
-                  <circle cx="68" cy="64" r="9" fill="#5c4028" opacity="0.55" />
-                </>
-              ) : hud.playground === 'mountain_climb' ? (
-                <>
-                  <polyline points={HILL_CLIMB_POLY} fill="none" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                  <polygon
-                    points={`${toMapCoord(0)},${toMapCoord(-162) - 3.4} ${toMapCoord(0) + 2.8},${toMapCoord(-162) + 2.2} ${toMapCoord(0) - 2.8},${toMapCoord(-162) + 2.2}`}
-                    fill="#ef4444"
-                  />
-                </>
-              ) : hud.playground === 'ice_mountain' ? (
-                <>
-                  <ellipse
-                    cx={toMapCoord(GLACIER_LAKE_CENTER.x)}
-                    cy={toMapCoord(GLACIER_LAKE_CENTER.z)}
-                    rx="11"
-                    ry="8.8"
-                    fill="#7dd3fc"
-                    opacity="0.58"
-                  />
-                  <polyline points={ICE_PASS_POLY} fill="none" stroke="#e0f2fe" strokeWidth="2.0" strokeLinecap="round" strokeLinejoin="round" />
-                </>
-              ) : (
-                <>
-                  <polyline points={HIGHWAY_POLY} fill="none" stroke="#475569" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                  <polyline points={HIGHWAY_POLY} fill="none" stroke="#fbbf24" strokeWidth="0.6" strokeDasharray="1.8 1.8" />
-                  <polyline points={MOUNTAIN_POLY} fill="none" stroke="#9ca3af" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                  <polyline points={CLIMB_POLY} fill="none" stroke="#ef4444" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                  <polygon
-                    points={`${toMapCoord(JEBEL_SUMMIT.x)},${toMapCoord(JEBEL_SUMMIT.z) - 3.2} ${toMapCoord(JEBEL_SUMMIT.x) + 2.6},${toMapCoord(JEBEL_SUMMIT.z) + 2} ${toMapCoord(JEBEL_SUMMIT.x) - 2.6},${toMapCoord(JEBEL_SUMMIT.z) + 2}`}
-                    fill="#f87171"
-                  />
-                  <ellipse cx={toMapCoord(122)} cy={toMapCoord(-48)} rx="5.5" ry="4" fill="#0ea5e9" opacity="0.7" />
-                </>
-              )}
-              {hud.playground !== 'metro_city' && (
-                <circle cx={toMapCoord(REPAIR_BAY.x)} cy={toMapCoord(REPAIR_BAY.z)} r="2.4" fill="#10b981" />
-              )}
+              <g clipPath="url(#hud-minimap-clip)">
+                {hud.playground === 'metro_city' ? (
+                  <>
+                    <rect x={toMapCoord(132)} y="4" width={96 - toMapCoord(132)} height="92" fill="#0369a1" opacity="0.55" />
+                    <rect x={toMapCoord(-86)} y={toMapCoord(-80)} width={toMapCoord(-10) - toMapCoord(-86)} height={toMapCoord(-10) - toMapCoord(-80)} fill="#15803d" opacity="0.58" rx="1.5" />
+                    {[-96, 0, 96].map((ax) => (
+                      <line key={`ns_${ax}`} x1={toMapCoord(ax)} y1={toMapCoord(-210)} x2={toMapCoord(ax)} y2={toMapCoord(195)} stroke="#64748b" strokeWidth="2.6" />
+                    ))}
+                    {[-180, -90, 0, 90, 160].map((az) => (
+                      <line key={`ew_${az}`} x1={toMapCoord(-155)} y1={toMapCoord(az)} x2={toMapCoord(125)} y2={toMapCoord(az)} stroke="#64748b" strokeWidth="2.2" />
+                    ))}
+                    <line x1={toMapCoord(0)} y1={toMapCoord(-210)} x2={toMapCoord(0)} y2={toMapCoord(195)} stroke="#fbbf24" strokeWidth="0.6" strokeDasharray="1.8 1.8" />
+                  </>
+                ) : hud.playground === 'pure_highway' ? (
+                  <>
+                    <polyline points={PURE_HWY_LOOP_POLY} fill="none" stroke="#475569" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points={PURE_HWY_SPINE_POLY} fill="none" stroke="#64748b" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points={PURE_HWY_SPINE_POLY} fill="none" stroke="#fbbf24" strokeWidth="0.65" strokeDasharray="1.8 1.8" />
+                  </>
+                ) : hud.playground === 'mud_highway' ? (
+                  <>
+                    <polyline points={MUD_HWY_POLY} fill="none" stroke="#475569" strokeWidth="3.0" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points={MUD_HWY_POLY} fill="none" stroke="#fbbf24" strokeWidth="0.6" strokeDasharray="1.8 1.8" />
+                    <circle cx="34" cy="36" r="8" fill="#5c4028" opacity="0.55" />
+                    <circle cx="68" cy="64" r="9" fill="#5c4028" opacity="0.55" />
+                  </>
+                ) : hud.playground === 'mountain_climb' ? (
+                  <>
+                    <polyline points={HILL_CLIMB_POLY} fill="none" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                    <polygon
+                      points={`${toMapCoord(0)},${toMapCoord(-162) - 3.4} ${toMapCoord(0) + 2.8},${toMapCoord(-162) + 2.2} ${toMapCoord(0) - 2.8},${toMapCoord(-162) + 2.2}`}
+                      fill="#ef4444"
+                    />
+                  </>
+                ) : hud.playground === 'ice_mountain' ? (
+                  <>
+                    <ellipse
+                      cx={toMapCoord(GLACIER_LAKE_CENTER.x)}
+                      cy={toMapCoord(GLACIER_LAKE_CENTER.z)}
+                      rx="11"
+                      ry="8.8"
+                      fill="#7dd3fc"
+                      opacity="0.58"
+                    />
+                    <polyline points={ICE_PASS_POLY} fill="none" stroke="#e0f2fe" strokeWidth="2.0" strokeLinecap="round" strokeLinejoin="round" />
+                  </>
+                ) : (
+                  <>
+                    <polyline points={HIGHWAY_POLY} fill="none" stroke="#475569" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points={HIGHWAY_POLY} fill="none" stroke="#fbbf24" strokeWidth="0.6" strokeDasharray="1.8 1.8" />
+                    <polyline points={MOUNTAIN_POLY} fill="none" stroke="#9ca3af" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points={CLIMB_POLY} fill="none" stroke="#ef4444" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    <polygon
+                      points={`${toMapCoord(JEBEL_SUMMIT.x)},${toMapCoord(JEBEL_SUMMIT.z) - 3.2} ${toMapCoord(JEBEL_SUMMIT.x) + 2.6},${toMapCoord(JEBEL_SUMMIT.z) + 2} ${toMapCoord(JEBEL_SUMMIT.x) - 2.6},${toMapCoord(JEBEL_SUMMIT.z) + 2}`}
+                      fill="#f87171"
+                    />
+                    <ellipse cx={toMapCoord(122)} cy={toMapCoord(-48)} rx="5.5" ry="4" fill="#0ea5e9" opacity="0.7" />
+                  </>
+                )}
+                {hud.playground !== 'metro_city' && (
+                  <circle cx={toMapCoord(REPAIR_BAY.x)} cy={toMapCoord(REPAIR_BAY.z)} r="2.4" fill="#10b981" />
+                )}
 
-              {hud.playground === 'desert_oasis' &&
-                LANDMARKS.map((lm) => (
-                  <circle key={lm.id} cx={toMapCoord(lm.x)} cy={toMapCoord(lm.z)} r="1.3" fill="rgba(226,232,240,0.45)" />
-                ))}
-              {hud.gameMode === 'race' &&
-                levelGates.map((cp, idx) => {
-                  const isTarget = idx === hud.nextGateIndex;
-                  return (
-                    <g key={cp.id}>
-                      {isTarget && (
+                {hud.playground === 'desert_oasis' &&
+                  LANDMARKS.map((lm) => (
+                    <circle key={lm.id} cx={toMapCoord(lm.x)} cy={toMapCoord(lm.z)} r="1.3" fill="rgba(226,232,240,0.45)" />
+                  ))}
+                {hud.gameMode === 'race' &&
+                  levelGates.map((cp, idx) => {
+                    const isTarget = idx === hud.nextGateIndex;
+                    return (
+                      <g key={cp.id}>
+                        {isTarget && (
+                          <circle
+                            cx={toMapCoord(cp.x)}
+                            cy={toMapCoord(cp.z)}
+                            r="4.5"
+                            fill="none"
+                            stroke="#fde047"
+                            strokeWidth="1.2"
+                          />
+                        )}
                         <circle
                           cx={toMapCoord(cp.x)}
                           cy={toMapCoord(cp.z)}
-                          r="4.5"
-                          fill="none"
-                          stroke="#fde047"
-                          strokeWidth="1.2"
+                          r={isTarget ? '2.8' : hud.checkpointStates[idx] ? '1.7' : '2.2'}
+                          fill={
+                            hud.checkpointStates[idx] ? '#10b981' : isTarget ? '#fde047' : '#f59e0b'
+                          }
                         />
-                      )}
-                      <circle
-                        cx={toMapCoord(cp.x)}
-                        cy={toMapCoord(cp.z)}
-                        r={isTarget ? '2.8' : hud.checkpointStates[idx] ? '1.7' : '2.2'}
-                        fill={
-                          hud.checkpointStates[idx] ? '#10b981' : isTarget ? '#fde047' : '#f59e0b'
-                        }
+                      </g>
+                    );
+                  })}
+                {hud.race.active && aiRivals.length > 0 ? (
+                  aiRivals.map((r) => (
+                    <g
+                      key={r.id}
+                      transform={`translate(${toMapCoord(r.x)}, ${toMapCoord(r.z)}) rotate(${(-r.yaw * 180) / Math.PI})`}
+                    >
+                      <polygon
+                        points="0,-4.4 3.0,3.2 0,1.4 -3.0,3.2"
+                        fill={r.position <= 3 ? '#f97316' : '#ef4444'}
+                        stroke="#0b0e14"
+                        strokeWidth="0.8"
                       />
                     </g>
-                  );
-                })}
-              {hud.race.active && aiRivals.length > 0 ? (
-                aiRivals.map((r) => (
-                  <g
-                    key={r.id}
-                    transform={`translate(${toMapCoord(r.x)}, ${toMapCoord(r.z)}) rotate(${(-r.yaw * 180) / Math.PI})`}
-                  >
-                    <polygon
-                      points="0,-4.4 3.0,3.2 0,1.4 -3.0,3.2"
-                      fill={r.position <= 3 ? '#f97316' : '#ef4444'}
-                      stroke="#0b0e14"
-                      strokeWidth="0.8"
-                    />
+                  ))
+                ) : hud.race.active ? (
+                  <g transform={`translate(${aiMapX}, ${aiMapY}) rotate(${aiHeadingDeg})`}>
+                    <polygon points="0,-5 3.4,3.8 0,1.6 -3.4,3.8" fill="#ef4444" stroke="#0b0e14" strokeWidth="0.9" />
                   </g>
-                ))
-              ) : hud.race.active ? (
-                <g transform={`translate(${aiMapX}, ${aiMapY}) rotate(${aiHeadingDeg})`}>
-                  <polygon points="0,-5 3.4,3.8 0,1.6 -3.4,3.8" fill="#ef4444" stroke="#0b0e14" strokeWidth="0.9" />
+                ) : null}
+                <g transform={`translate(${playerMapX}, ${playerMapY}) rotate(${headingDeg})`}>
+                  <polygon points="0,-5.4 3.6,4 0,1.8 -3.6,4" fill="#f8fafc" stroke="#0b0e14" strokeWidth="0.9" />
                 </g>
-              ) : null}
-              <g transform={`translate(${playerMapX}, ${playerMapY}) rotate(${headingDeg})`}>
-                <polygon points="0,-5.4 3.6,4 0,1.8 -3.6,4" fill="#f8fafc" stroke="#0b0e14" strokeWidth="0.9" />
               </g>
+
+              <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
+              <text x="50" y="9.5" textAnchor="middle" fill="#cbd5e1" fontSize="7" fontWeight="700" fontFamily="Oxanium">
+                N
+              </text>
             </svg>
 
             <div className="min-w-0 leading-tight">
-              <div className="font-display text-[11px] sm:text-xs font-bold text-[#f8fafc] truncate max-w-[82px] sm:max-w-[130px]">
+              <div className="font-display text-[11px] sm:text-xs font-bold text-[#f8fafc] truncate max-w-[96px] sm:max-w-[144px]">
                 {PLAYGROUND_SPECS[hud.playground].shortName}
+                {hud.gameMode === 'race' ? ` · S${hud.levelNumber}` : ''}
               </div>
               <div className="mt-0.5 flex items-center gap-1 font-mono-tech text-[10px] sm:text-[11px] text-[#fbbf24] font-bold" data-testid="hud-credits">
                 <Coins className="w-3 h-3 shrink-0" />
@@ -613,6 +624,25 @@ export function GameHud({
             }}
           >
             {muted ? <VolumeX className="w-4 h-4 text-[#f87171]" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="hud-fullscreen-btn"
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleFullscreen();
+            }}
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-[#e2e8f0] hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+            style={{
+              backgroundColor: 'rgba(10, 13, 19, 0.88)',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+            }}
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
 
           <button
@@ -1204,15 +1234,15 @@ export function GameHud({
                 </div>
               </div>
 
-              {/* Right-Thumb Pedals (Landscape Mobile & Touch Devices) */}
+              {/* Right-Thumb Pedals (Landscape Mobile & Touch Devices, >=44px hitboxes) */}
               {showTouchControls && (
                 <div className="flex items-center gap-1.5 pointer-events-auto select-none touch-none">
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1.5">
                     <button
                       type="button"
                       aria-label="Turbo Boost"
                       {...bindHold('boost', true, false)}
-                      className="w-11 h-7 rounded-lg font-display font-bold text-[10px] text-[#7dd3fc]"
+                      className="w-12 h-11 rounded-xl font-display font-bold text-[11px] text-[#7dd3fc] active:bg-sky-500/30"
                       style={{
                         backgroundColor: 'rgba(10, 22, 34, 0.90)',
                         border: '1px solid rgba(56, 189, 248, 0.45)',
@@ -1224,7 +1254,7 @@ export function GameHud({
                       type="button"
                       aria-label="Drift"
                       {...bindHold('handbrake', true, false)}
-                      className="w-11 h-7 rounded-lg font-display font-bold text-[10px] text-[#fde68a]"
+                      className="w-12 h-11 rounded-xl font-display font-bold text-[11px] text-[#fde68a] active:bg-amber-500/30"
                       style={{
                         backgroundColor: 'rgba(10, 13, 19, 0.90)',
                         border: '1px solid rgba(245, 158, 11, 0.45)',
@@ -1237,7 +1267,7 @@ export function GameHud({
                     type="button"
                     aria-label="Brake or Reverse"
                     {...bindHold('brake', 1, 0)}
-                    className="w-11 h-14 rounded-xl font-display font-bold text-[11px] text-[#fca5a5]"
+                    className="w-12 h-16 rounded-xl font-display font-bold text-xs text-[#fca5a5] active:bg-red-500/30"
                     style={{
                       backgroundColor: 'rgba(42, 14, 14, 0.92)',
                       border: '1px solid rgba(239, 68, 68, 0.48)',
@@ -1249,7 +1279,7 @@ export function GameHud({
                     type="button"
                     aria-label="Accelerate"
                     {...bindHold('throttle', 1, 0)}
-                    className="w-13 h-14 rounded-xl font-display font-extrabold text-sm text-[#090c12] bg-[#f59e0b] active:bg-[#fbbf24] shadow-lg"
+                    className="w-14 h-16 rounded-xl font-display font-extrabold text-sm text-[#090c12] bg-[#f59e0b] active:bg-[#fbbf24] shadow-lg"
                   >
                     GAS
                   </button>

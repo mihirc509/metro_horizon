@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RotateCw, X } from 'lucide-react';
+import { Maximize2, RotateCw, Smartphone } from 'lucide-react';
 import { Analytics } from '@vercel/analytics/react';
 import { GarageDrawer } from './components/GarageDrawer';
 import { GameHud } from './components/GameHud';
 import { StatusModal } from './components/StatusModal';
 import { TitleOverlay } from './components/TitleOverlay';
 import { WeatherAudioDrawer } from './components/WeatherAudioDrawer';
+import { WORLD_VISUALS, preloadWorldVisuals } from './components/worldVisuals';
 import {
   FREE_STARTER_VEHICLE,
   INITIAL_CREDITS,
+  STARTER_WORLD,
   VEHICLE_PRICES,
+  WORLD_PRICES,
   createInitialOwnedUpgrades,
   hasOwnedUpgrade,
+  isWorldUnlocked,
   type OwnedUpgradesMap,
 } from './game/economy';
 import {
@@ -24,15 +28,23 @@ import {
 } from './game/crazygamesSdk';
 import { OffroadGameEngine, type GameOverReason } from './game/engine';
 import {
-  LEVELS,
+  ALL_STAGES,
+  STAGES_BY_WORLD,
+  areAllWorldStagesCompleted,
+  getCompletedCountForWorld,
+  getHighestUnlockedStageForWorld,
   getLevelById,
   getLevelIndex,
   getNextLevel,
+  getNextWorld,
+  getPreviousWorld,
+  getStagesForWorld,
   isLevelUnlocked,
 } from './game/levels';
 import { createHealthyDamage } from './game/physics';
 import { DEFAULT_WEATHER_TIME_HOURS } from './game/rendering';
 import {
+  PLAYGROUND_ORDER,
   PLAYGROUND_SPECS,
   VEHICLE_ORDER,
   VEHICLE_SPECS,
@@ -68,6 +80,7 @@ interface SavedConfig {
   bestRaceTimeSec: number | null;
   credits: number;
   unlockedVehicles: VehicleId[];
+  unlockedWorlds: PlaygroundId[];
   ownedUpgrades: OwnedUpgradesMap;
   completedLevels: LevelId[];
   selectedLevelId: LevelId;
@@ -120,6 +133,7 @@ function loadSavedConfig(): SavedConfig {
   const defaultTunings = buildDefaultTunings();
   const defaultAudio = buildDefaultAudio();
   const defaultOwned = createInitialOwnedUpgrades();
+  const starterStage = STAGES_BY_WORLD[STARTER_WORLD][0].id;
   const defaults: SavedConfig = {
     vehicleId: FREE_STARTER_VEHICLE,
     tunings: defaultTunings,
@@ -138,9 +152,10 @@ function loadSavedConfig(): SavedConfig {
     bestRaceTimeSec: null,
     credits: INITIAL_CREDITS,
     unlockedVehicles: [FREE_STARTER_VEHICLE],
+    unlockedWorlds: [STARTER_WORLD],
     ownedUpgrades: defaultOwned,
     completedLevels: [],
-    selectedLevelId: LEVELS[0].id,
+    selectedLevelId: starterStage,
   };
 
   try {
@@ -214,19 +229,32 @@ function loadSavedConfig(): SavedConfig {
       ? Array.from(
           new Set<LevelId>(
             parsed.completedLevels.filter((id): id is LevelId =>
-              LEVELS.some((lvl) => lvl.id === id)
+              ALL_STAGES.some((lvl) => lvl.id === id)
             )
           )
         )
       : [];
 
+    const savedWorlds: PlaygroundId[] = Array.isArray(parsed.unlockedWorlds)
+      ? parsed.unlockedWorlds.filter((w): w is PlaygroundId => PLAYGROUND_ORDER.includes(w))
+      : [];
+    const unlockedWorldsList = Array.from(new Set<PlaygroundId>([STARTER_WORLD, ...savedWorlds]));
+    for (const pg of PLAYGROUND_ORDER) {
+      if (isWorldUnlocked(pg, unlockedWorldsList, completedList) && !unlockedWorldsList.includes(pg)) {
+        unlockedWorldsList.push(pg);
+      }
+    }
+
     const candidateLevel =
-      parsed.selectedLevelId && LEVELS.some((l) => l.id === parsed.selectedLevelId)
+      parsed.selectedLevelId && ALL_STAGES.some((l) => l.id === parsed.selectedLevelId)
         ? parsed.selectedLevelId
-        : LEVELS[0].id;
-    const selectedLevelId = isLevelUnlocked(candidateLevel, completedList)
-      ? candidateLevel
-      : LEVELS[0].id;
+        : starterStage;
+    const candidateWorld = getLevelById(candidateLevel).playgroundId;
+    const selectedLevelId =
+      isWorldUnlocked(candidateWorld, unlockedWorldsList, completedList) &&
+      isLevelUnlocked(candidateLevel, completedList)
+        ? candidateLevel
+        : getHighestUnlockedStageForWorld(STARTER_WORLD, completedList).id;
 
     const candidateVehicle =
       parsed.vehicleId && unlockedList.includes(parsed.vehicleId)
@@ -289,6 +317,7 @@ function loadSavedConfig(): SavedConfig {
           ? Math.max(0, Math.round(parsed.credits))
           : INITIAL_CREDITS,
       unlockedVehicles: unlockedList,
+      unlockedWorlds: unlockedWorldsList,
       ownedUpgrades: mergedOwned,
       completedLevels: completedList,
       selectedLevelId,
@@ -313,7 +342,7 @@ function initialHud(
   const totalStageGates = lvl.gates.length * (gameMode === 'race' ? lvl.laps : 1);
   return {
     gameMode,
-    playground: 'metro_city',
+    playground: lvl.playgroundId,
     levelId: lvl.id,
     levelNumber: lvl.number,
     levelName: lvl.name,
@@ -338,9 +367,9 @@ function initialHud(
     surface: 'asphalt',
     damage: createHealthyDamage(),
     lastDamageAlert: null,
-    x: 96,
-    z: 24,
-    yaw: 0,
+    x: lvl.spawnX,
+    z: lvl.spawnZ,
+    yaw: lvl.spawnYaw,
     pitchDeg: 0,
     rollDeg: 0,
     isRolledOver: false,
@@ -358,7 +387,7 @@ function initialHud(
     bestAirTime: 0,
     checkpointsCollected: 0,
     checkpointsTotal: totalStageGates,
-    nearestLandmark: 'Marina Yacht Harbor',
+    nearestLandmark: PLAYGROUND_SPECS[lvl.playgroundId].shortName,
     nextGateIndex: 0,
     nextGateName: lvl.gates[0].name,
     nextGateDistanceM: 54,
@@ -433,6 +462,7 @@ export default function App() {
   const bestRaceTimeRef = useRef<number | null>(initialConfigRef.current.bestRaceTimeSec);
   const creditsRef = useRef<number>(initialConfigRef.current.credits);
   const unlockedVehiclesRef = useRef<VehicleId[]>(initialConfigRef.current.unlockedVehicles);
+  const unlockedWorldsRef = useRef<PlaygroundId[]>(initialConfigRef.current.unlockedWorlds);
   const completedLevelsRef = useRef<LevelId[]>(initialConfigRef.current.completedLevels);
   const runEarnedCreditsRef = useRef<number>(0);
 
@@ -452,10 +482,14 @@ export default function App() {
   const [gameOverReason, setGameOverReason] = useState<GameOverReason>('breakdown');
   const [lastRunEarnedCredits, setLastRunEarnedCredits] = useState(0);
   const [newlyUnlockedLevelId, setNewlyUnlockedLevelId] = useState<LevelId | null>(null);
+  const [newlyUnlockedWorldId, setNewlyUnlockedWorldId] = useState<PlaygroundId | null>(null);
 
   const [credits, setCredits] = useState<number>(initialConfigRef.current.credits);
   const [unlockedVehicles, setUnlockedVehicles] = useState<VehicleId[]>(
     initialConfigRef.current.unlockedVehicles
+  );
+  const [unlockedWorlds, setUnlockedWorlds] = useState<PlaygroundId[]>(
+    initialConfigRef.current.unlockedWorlds
   );
   const [ownedUpgrades, setOwnedUpgrades] = useState<OwnedUpgradesMap>(
     initialConfigRef.current.ownedUpgrades
@@ -474,7 +508,9 @@ export default function App() {
   const [tunings, setTunings] = useState<Record<VehicleId, VehicleTuning>>(
     initialConfigRef.current.tunings
   );
-  const [playground, setPlayground] = useState<PlaygroundId>('metro_city');
+  const [playground, setPlayground] = useState<PlaygroundId>(
+    getLevelById(initialConfigRef.current.selectedLevelId).playgroundId
+  );
   const [weather, setWeather] = useState<WeatherMode>(initialConfigRef.current.weather);
   const [graphics, setGraphics] = useState<GraphicsSettings>(initialConfigRef.current.graphics);
   const [autoWeather, setAutoWeather] = useState(false);
@@ -482,8 +518,8 @@ export default function App() {
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>('none');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
-  const [isTouchPortrait, setIsTouchPortrait] = useState(false);
-  const [rotateDismissed, setRotateDismissed] = useState(false);
+  const [isPortraitBlocked, setIsPortraitBlocked] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [hud, setHud] = useState<HudSnapshot>(() =>
     initialHud(
       initialConfigRef.current.vehicleId,
@@ -509,19 +545,42 @@ export default function App() {
           'ontouchstart' in window ||
           navigator.maxTouchPoints > 0);
       setIsTouchDevice(coarse);
-      setIsTouchPortrait(coarse && window.innerHeight > window.innerWidth);
+      const isPortrait = window.innerHeight > window.innerWidth;
+      setIsPortraitBlocked((coarse || window.innerWidth <= 600) && isPortrait);
+    };
+    const syncFullscreen = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFullscreen(Boolean(document.fullscreenElement || doc.webkitFullscreenElement));
     };
     syncOrientation();
+    syncFullscreen();
     window.addEventListener('resize', syncOrientation);
     window.addEventListener('orientationchange', syncOrientation);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
     return () => {
       window.removeEventListener('resize', syncOrientation);
       window.removeEventListener('orientationchange', syncOrientation);
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
     };
   }, []);
 
-  const requestMobileLandscape = useCallback(() => {
-    if (!isTouchDevice) return;
+  const requestFullscreenAndLandscape = useCallback(() => {
+    try {
+      const docEl = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void> | void;
+      };
+      if (!document.fullscreenElement) {
+        if (docEl.requestFullscreen) {
+          docEl.requestFullscreen().catch(() => {});
+        } else if (docEl.webkitRequestFullscreen) {
+          Promise.resolve(docEl.webkitRequestFullscreen()).catch(() => {});
+        }
+      }
+    } catch {
+      // Fullscreen unsupported or blocked
+    }
     try {
       const orientation = screen.orientation as ScreenOrientation & {
         lock?: (mode: string) => Promise<void>;
@@ -530,10 +589,35 @@ export default function App() {
     } catch {
       // Orientation lock unsupported on this browser
     }
-  }, [isTouchDevice]);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    if (document.fullscreenElement || doc.webkitFullscreenElement) {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (doc.webkitExitFullscreen) {
+        Promise.resolve(doc.webkitExitFullscreen()).catch(() => {});
+      }
+    } else {
+      requestFullscreenAndLandscape();
+    }
+  }, [requestFullscreenAndLandscape]);
+
+  const requestMobileLandscape = useCallback(() => {
+    if (!isTouchDevice) return;
+    requestFullscreenAndLandscape();
+  }, [isTouchDevice, requestFullscreenAndLandscape]);
 
   useEffect(() => {
-    const inActiveGameplay = phase === 'playing' && activeDrawer === 'none';
+    engineRef.current?.setMenuOpen(isPortraitBlocked || activeDrawer !== 'none');
+  }, [isPortraitBlocked, activeDrawer]);
+
+  useEffect(() => {
+    const inActiveGameplay = phase === 'playing' && activeDrawer === 'none' && !isPortraitBlocked;
     if (inActiveGameplay) {
       notifyCrazyGamesGameplayStart();
     } else {
@@ -544,7 +628,7 @@ export default function App() {
         notifyCrazyGamesGameplayStop();
       }
     };
-  }, [phase, activeDrawer]);
+  }, [phase, activeDrawer, isPortraitBlocked]);
 
   useEffect(() => {
     return subscribeCrazyGamesMuteAudio((sdkMuted) => {
@@ -571,6 +655,10 @@ export default function App() {
   }, [unlockedVehicles]);
 
   useEffect(() => {
+    unlockedWorldsRef.current = unlockedWorlds;
+  }, [unlockedWorlds]);
+
+  useEffect(() => {
     completedLevelsRef.current = completedLevels;
   }, [completedLevels]);
 
@@ -587,6 +675,7 @@ export default function App() {
         bestRaceTimeSec,
         credits,
         unlockedVehicles,
+        unlockedWorlds,
         ownedUpgrades,
         completedLevels,
         selectedLevelId,
@@ -606,6 +695,7 @@ export default function App() {
     bestRaceTimeSec,
     credits,
     unlockedVehicles,
+    unlockedWorlds,
     ownedUpgrades,
     completedLevels,
     selectedLevelId,
@@ -660,10 +750,23 @@ export default function App() {
             const nextCompleted = [...prev, lvlId];
             completedLevelsRef.current = nextCompleted;
             setCompletedLevels(nextCompleted);
+            const completedLvl = getLevelById(lvlId);
             const nextLvl = getNextLevel(lvlId);
             setNewlyUnlockedLevelId(nextLvl ? nextLvl.id : null);
+
+            if (areAllWorldStagesCompleted(completedLvl.playgroundId, nextCompleted)) {
+              const nextWorld = getNextWorld(completedLvl.playgroundId);
+              if (nextWorld && !unlockedWorldsRef.current.includes(nextWorld)) {
+                const nextWorlds = [...unlockedWorldsRef.current, nextWorld];
+                unlockedWorldsRef.current = nextWorlds;
+                setUnlockedWorlds(nextWorlds);
+                setNewlyUnlockedWorldId(nextWorld);
+                showToast(`Unlocked World: ${PLAYGROUND_SPECS[nextWorld].shortName}!`);
+              }
+            }
           } else {
             setNewlyUnlockedLevelId(null);
+            setNewlyUnlockedWorldId(null);
           }
         },
         onGameOver: (reason, snap) => {
@@ -720,6 +823,10 @@ export default function App() {
     };
   }, [awardCredits, showToast, trySpendCredits]);
 
+  useEffect(() => {
+    preloadWorldVisuals();
+  }, []);
+
   const ensureOwnedVehicleEquipped = useCallback(() => {
     if (!unlockedVehiclesRef.current.includes(previewVehicleId)) {
       const fallback = vehicleId;
@@ -736,12 +843,14 @@ export default function App() {
       runEarnedCreditsRef.current = 0;
       setLastRunEarnedCredits(0);
       setNewlyUnlockedLevelId(null);
+      setNewlyUnlockedWorldId(null);
       setIsNewBest(false);
       setGameMode(modeToStart);
       setHasActiveRun(true);
       document.body.dataset.state = 'playing';
       setPhase('playing');
       setActiveDrawer('none');
+      engineRef.current?.setMenuOpen(false);
       engineRef.current?.setGaragePreview(false);
       engineRef.current?.startSession(modeToStart);
     },
@@ -756,6 +865,7 @@ export default function App() {
     setActiveDrawer('none');
     document.body.dataset.state = 'playing';
     setPhase('playing');
+    engineRef.current?.setMenuOpen(false);
     engineRef.current?.setGaragePreview(false);
     if (hasActiveRun) {
       engineRef.current?.unlockAudio();
@@ -773,11 +883,9 @@ export default function App() {
     (drawer: Exclude<ActiveDrawer, 'none'>) => {
       requestMobileLandscape();
       openedDrawerFromTitleRef.current = true;
-      document.body.dataset.state = 'playing';
-      setPhase('playing');
       setActiveDrawer(drawer);
       engineRef.current?.unlockAudio();
-      engineRef.current?.setPhase('playing');
+      engineRef.current?.setMenuOpen(true);
       engineRef.current?.setGaragePreview(drawer === 'garage');
     },
     [requestMobileLandscape]
@@ -805,22 +913,30 @@ export default function App() {
 
   const handleSelectLevel = useCallback(
     (levelId: LevelId) => {
-      if (!isLevelUnlocked(levelId, completedLevelsRef.current)) {
-        const idx = getLevelIndex(levelId);
-        const prev = LEVELS[Math.max(0, idx - 1)];
+      const lvl = getLevelById(levelId);
+      if (!isWorldUnlocked(lvl.playgroundId, unlockedWorldsRef.current, completedLevelsRef.current)) {
+        const price = WORLD_PRICES[lvl.playgroundId];
         engineRef.current?.playUiSound('click');
-        showToast(`Complete Level ${prev.number} (${prev.name}) race first to unlock!`);
+        showToast(
+          `Unlock ${PLAYGROUND_SPECS[lvl.playgroundId].shortName} (${price.toLocaleString()} CR or clear previous world) first!`
+        );
         return;
       }
-      const lvl = getLevelById(levelId);
+      if (!isLevelUnlocked(levelId, completedLevelsRef.current)) {
+        const worldStages = getStagesForWorld(lvl.playgroundId);
+        const idx = getLevelIndex(levelId);
+        const prev = worldStages[Math.max(0, idx - 1)];
+        engineRef.current?.playUiSound('click');
+        showToast(`Complete Stage ${prev.number} (${prev.name}) first to unlock!`);
+        return;
+      }
       setSelectedLevelId(levelId);
-      setPlayground('desert_oasis');
+      setPlayground(lvl.playgroundId);
       setWeather(lvl.weather);
       setAiDifficulty(lvl.aiDifficulty);
       engineRef.current?.playUiSound('click');
-      engineRef.current?.setPlayground('desert_oasis', false);
       engineRef.current?.setLevel(levelId, true);
-      showToast(`Stage L${lvl.number}: ${lvl.name} (${lvl.trackLengthKm} km)`);
+      showToast(`${PLAYGROUND_SPECS[lvl.playgroundId].shortName} · S${lvl.number}: ${lvl.name}`);
     },
     [showToast]
   );
@@ -944,16 +1060,66 @@ export default function App() {
 
   const handleSelectPlayground = useCallback(
     (id: PlaygroundId) => {
+      if (!isWorldUnlocked(id, unlockedWorldsRef.current, completedLevelsRef.current)) {
+        const prevWorld = getPreviousWorld(id);
+        const prevDone = prevWorld ? getCompletedCountForWorld(prevWorld, completedLevelsRef.current) : 0;
+        const price = WORLD_PRICES[id];
+        engineRef.current?.playUiSound('click');
+        showToast(
+          prevWorld
+            ? `${PLAYGROUND_SPECS[id].shortName} locked · ${price.toLocaleString()} CR or clear ${PLAYGROUND_SPECS[prevWorld].shortName} (${prevDone}/7)`
+            : `${PLAYGROUND_SPECS[id].shortName} locked · ${price.toLocaleString()} CR`
+        );
+        return;
+      }
+      const nextStage = getHighestUnlockedStageForWorld(id, completedLevelsRef.current);
       setPlayground(id);
+      setSelectedLevelId(nextStage.id);
       const spec = PLAYGROUND_SPECS[id];
       setWeather(spec.defaultWeather);
       setAutoWeather(false);
       engineRef.current?.playUiSound('click');
       engineRef.current?.setAutoWeather(false);
-      engineRef.current?.setPlayground(id, true);
-      showToast(`World: ${spec.name}`);
+      engineRef.current?.setPlayground(id, true, nextStage.id);
+      showToast(`World: ${spec.name} · Stage ${nextStage.number}`);
     },
     [showToast]
+  );
+
+  const handleBuyWorld = useCallback(
+    (id: PlaygroundId): boolean => {
+      if (isWorldUnlocked(id, unlockedWorldsRef.current, completedLevelsRef.current)) {
+        handleSelectPlayground(id);
+        return true;
+      }
+      const price = WORLD_PRICES[id];
+      const spec = PLAYGROUND_SPECS[id];
+      if (!trySpendCredits(price)) {
+        const prevWorld = getPreviousWorld(id);
+        const prevDone = prevWorld ? getCompletedCountForWorld(prevWorld, completedLevelsRef.current) : 0;
+        engineRef.current?.playUiSound('click');
+        showToast(
+          prevWorld
+            ? `Need ${price.toLocaleString()} CR or finish ${PLAYGROUND_SPECS[prevWorld].shortName} (${prevDone}/7)`
+            : `Need ${price.toLocaleString()} CR to unlock ${spec.shortName}`
+        );
+        return false;
+      }
+      const nextWorlds = Array.from(new Set<PlaygroundId>([...unlockedWorldsRef.current, id]));
+      unlockedWorldsRef.current = nextWorlds;
+      setUnlockedWorlds(nextWorlds);
+      const nextStage = getHighestUnlockedStageForWorld(id, completedLevelsRef.current);
+      setPlayground(id);
+      setSelectedLevelId(nextStage.id);
+      setWeather(spec.defaultWeather);
+      setAutoWeather(false);
+      engineRef.current?.playUiSound('purchase');
+      engineRef.current?.setAutoWeather(false);
+      engineRef.current?.setPlayground(id, true, nextStage.id);
+      showToast(`Unlocked ${spec.shortName}!`);
+      return true;
+    },
+    [handleSelectPlayground, showToast, trySpendCredits]
   );
 
   const handleToggleAutoWeather = useCallback((enabled: boolean) => {
@@ -985,6 +1151,7 @@ export default function App() {
         if (next === 'none') {
           ensureOwnedVehicleEquipped();
         }
+        engineRef.current?.setMenuOpen(next !== 'none');
         engineRef.current?.setGaragePreview(next === 'garage');
         return next;
       });
@@ -995,6 +1162,7 @@ export default function App() {
   const handleCloseDrawer = useCallback(() => {
     ensureOwnedVehicleEquipped();
     setActiveDrawer('none');
+    engineRef.current?.setMenuOpen(false);
     engineRef.current?.setGaragePreview(false);
     if (openedDrawerFromTitleRef.current) {
       openedDrawerFromTitleRef.current = false;
@@ -1006,6 +1174,7 @@ export default function App() {
   const handlePause = useCallback(() => {
     openedDrawerFromTitleRef.current = false;
     setActiveDrawer('none');
+    engineRef.current?.setMenuOpen(false);
     engineRef.current?.setGaragePreview(false);
     setPhase('paused');
     engineRef.current?.setPhase('paused');
@@ -1013,6 +1182,7 @@ export default function App() {
 
   const handleResume = useCallback(() => {
     requestMobileLandscape();
+    engineRef.current?.setMenuOpen(false);
     setPhase('playing');
     engineRef.current?.setPhase('playing');
   }, [requestMobileLandscape]);
@@ -1024,6 +1194,7 @@ export default function App() {
   const handleRepairAndContinue = useCallback(() => {
     const repaired = engineRef.current?.repairNow() ?? false;
     if (repaired) {
+      engineRef.current?.setMenuOpen(false);
       setPhase('playing');
       engineRef.current?.setPhase('playing');
     }
@@ -1034,9 +1205,11 @@ export default function App() {
     runEarnedCreditsRef.current = 0;
     setLastRunEarnedCredits(0);
     setNewlyUnlockedLevelId(null);
+    setNewlyUnlockedWorldId(null);
     setIsNewBest(false);
     setActiveDrawer('none');
     setHasActiveRun(true);
+    engineRef.current?.setMenuOpen(false);
     engineRef.current?.setGaragePreview(false);
     setPhase('playing');
     engineRef.current?.startSession(gameMode);
@@ -1046,18 +1219,44 @@ export default function App() {
     const nextLvl = getNextLevel(selectedLevelId);
     if (!nextLvl || !isLevelUnlocked(nextLvl.id, completedLevelsRef.current)) return;
     setSelectedLevelId(nextLvl.id);
+    setPlayground(nextLvl.playgroundId);
     setWeather(nextLvl.weather);
     setAiDifficulty(nextLvl.aiDifficulty);
     engineRef.current?.setLevel(nextLvl.id, true);
     runEarnedCreditsRef.current = 0;
     setLastRunEarnedCredits(0);
     setNewlyUnlockedLevelId(null);
+    setNewlyUnlockedWorldId(null);
     setIsNewBest(false);
     setActiveDrawer('none');
     setHasActiveRun(true);
+    engineRef.current?.setMenuOpen(false);
     setPhase('playing');
     engineRef.current?.startSession('race');
   }, [selectedLevelId]);
+
+  const handleEnterNextWorld = useCallback((worldId: PlaygroundId) => {
+    if (!isWorldUnlocked(worldId, unlockedWorldsRef.current, completedLevelsRef.current)) return;
+    const stage = getHighestUnlockedStageForWorld(worldId, completedLevelsRef.current);
+    setPlayground(worldId);
+    setSelectedLevelId(stage.id);
+    setWeather(stage.weather);
+    setAiDifficulty(stage.aiDifficulty);
+    setAutoWeather(false);
+    engineRef.current?.setAutoWeather(false);
+    engineRef.current?.setPlayground(worldId, true, stage.id);
+    runEarnedCreditsRef.current = 0;
+    setLastRunEarnedCredits(0);
+    setNewlyUnlockedLevelId(null);
+    setNewlyUnlockedWorldId(null);
+    setIsNewBest(false);
+    setActiveDrawer('none');
+    setGameMode('race');
+    setHasActiveRun(true);
+    engineRef.current?.setMenuOpen(false);
+    setPhase('playing');
+    engineRef.current?.startSession('race');
+  }, []);
 
   const handleSwitchMode = useCallback(
     (nextMode: GameMode) => {
@@ -1068,6 +1267,7 @@ export default function App() {
       setActiveDrawer('none');
       setGameMode(nextMode);
       setHasActiveRun(true);
+      engineRef.current?.setMenuOpen(false);
       setPhase('playing');
       engineRef.current?.startSession(nextMode);
     },
@@ -1078,6 +1278,7 @@ export default function App() {
     ensureOwnedVehicleEquipped();
     openedDrawerFromTitleRef.current = false;
     setActiveDrawer('none');
+    engineRef.current?.setMenuOpen(false);
     engineRef.current?.setGaragePreview(false);
     setPhase('title');
     engineRef.current?.setPhase('title');
@@ -1176,36 +1377,57 @@ export default function App() {
   const nextUnlockedLevel = getNextLevel(selectedLevelId);
   const nextLevelUnlockedFlag =
     nextUnlockedLevel !== null && isLevelUnlocked(nextUnlockedLevel.id, completedLevels);
+  const candidateNextWorld = getNextWorld(activeLevel.playgroundId);
+  const nextWorldUnlockedId =
+    candidateNextWorld && isWorldUnlocked(candidateNextWorld, unlockedWorlds, completedLevels)
+      ? candidateNextWorld
+      : null;
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#0e1014]">
       <div ref={mountRef} className="fixed inset-0 w-full h-full" />
 
-      {isTouchPortrait && !rotateDismissed && (
-        <div className="fixed top-2 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-zinc-950/92 border border-amber-400/50 px-3 py-1.5 shadow-xl text-zinc-100">
-          <RotateCw className="w-4 h-4 text-amber-400 shrink-0" />
-          <span className="text-[11px] font-bold tracking-wide whitespace-nowrap">
+      {isPortraitBlocked && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Rotate to Landscape"
+          data-testid="portrait-blocker"
+          className="fixed inset-0 z-[100] bg-[#090c12]/98 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center select-none"
+        >
+          <div className="w-20 h-20 rounded-2xl bg-[#f59e0b]/15 border border-[#f59e0b]/45 flex items-center justify-center mb-5 shadow-2xl">
+            <div className="relative flex items-center justify-center">
+              <Smartphone className="w-10 h-10 text-[#fbbf24] -rotate-90 transition-transform" />
+              <RotateCw className="w-5 h-5 text-[#f8fafc] absolute -top-2 -right-2" />
+            </div>
+          </div>
+          <h2 className="font-display text-2xl font-extrabold text-[#f8fafc] tracking-tight">
             Rotate to Landscape
-          </span>
+          </h2>
+          <p className="mt-2 max-w-[280px] text-sm text-[#cbd5e1]">
+            Play in fullscreen landscape mode for the best view and touch controls.
+          </p>
           <button
             type="button"
-            onClick={() => setRotateDismissed(true)}
-            aria-label="Dismiss rotate prompt"
-            className="ml-1 rounded-full p-0.5 text-zinc-400 hover:text-white hover:bg-white/10"
+            onClick={requestFullscreenAndLandscape}
+            className="mt-6 px-6 py-3 rounded-xl bg-[#f59e0b] hover:bg-[#fbbf24] text-[#090c12] font-display font-extrabold text-sm flex items-center gap-2 shadow-lg cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <Maximize2 className="w-4 h-4" />
+            Enter Fullscreen Landscape
           </button>
         </div>
       )}
 
-      {phase === 'title' && (
+      {phase === 'title' && activeDrawer === 'none' && (
         <TitleOverlay
           selectedVehicle={vehicleId}
           credits={credits}
+          unlockedWorlds={unlockedWorlds}
           selectedLevelId={selectedLevelId}
           completedLevels={completedLevels}
           playground={playground}
           hasActiveRun={hasActiveRun}
+          isFullscreen={isFullscreen}
           activeMode={gameMode}
           aiDifficulty={aiDifficulty}
           transmissionMode={transmissionMode}
@@ -1219,106 +1441,122 @@ export default function App() {
           onStartFreeRoam={() => startInMode('free_roam')}
           onStartRace={() => startInMode('race')}
           onOpenGarage={() => handleOpenDrawerFromTitle('garage')}
-          onOpenWorldsWeather={() => handleOpenDrawerFromTitle('worlds')}
+          onOpenWorldsWeather={() => handleOpenDrawerFromTitle('weather')}
           onOpenAudio={() => handleOpenDrawerFromTitle('audio')}
+          onToggleFullscreen={toggleFullscreen}
           onSelectLevel={handleSelectLevel}
           onSelectPlayground={handleSelectPlayground}
+          onBuyWorld={handleBuyWorld}
           onSelectDifficulty={handleSelectDifficulty}
           onSelectTransmission={handleSelectTransmission}
         />
       )}
 
       {phase === 'playing' && (
-        <>
-          <GameHud
-            hud={hud}
-            muted={audio.muted}
-            isTouchDevice={isTouchDevice}
-            activeDrawer={activeDrawer}
-            toastMessage={toastMessage}
-            onToggleDrawer={handleToggleDrawer}
-            onRecoverRollover={handleRecoverRollover}
-            onRepair={handleRepairNow}
-            onHorn={(active) => engineRef.current?.setHorn(active)}
-            onCycleWipers={() => engineRef.current?.cycleWiperMode()}
-            onSetTurnSignal={(sig: TurnSignalMode) =>
-              engineRef.current?.setTurnSignal(hud.turnSignal === sig ? 'off' : sig)
+        <GameHud
+          hud={hud}
+          muted={audio.muted}
+          isTouchDevice={isTouchDevice}
+          isFullscreen={isFullscreen}
+          activeDrawer={activeDrawer}
+          toastMessage={toastMessage}
+          onToggleDrawer={handleToggleDrawer}
+          onToggleFullscreen={toggleFullscreen}
+          onRecoverRollover={handleRecoverRollover}
+          onRepair={handleRepairNow}
+          onHorn={(active) => engineRef.current?.setHorn(active)}
+          onCycleWipers={() => engineRef.current?.cycleWiperMode()}
+          onSetTurnSignal={(sig: TurnSignalMode) =>
+            engineRef.current?.setTurnSignal(hud.turnSignal === sig ? 'off' : sig)
+          }
+          onCycleHeadlights={() => engineRef.current?.cycleHeadlightMode()}
+          onCycleCamera={() => {
+            const mode = engineRef.current?.cycleCameraMode();
+            if (mode) {
+              showToast(`Camera: ${cameraLabel(mode)}`);
             }
-            onCycleHeadlights={() => engineRef.current?.cycleHeadlightMode()}
-            onCycleCamera={() => {
-              const mode = engineRef.current?.cycleCameraMode();
-              if (mode) {
-                showToast(`Camera: ${cameraLabel(mode)}`);
-              }
-            }}
-            onToggleTransmission={handleToggleTransmission}
-            onShiftGear={handleShiftGear}
-            onPause={handlePause}
-            onToggleMute={() => handleUpdateAudio({ ...audio, muted: !audio.muted })}
-            onTouchControl={(field, val) => {
-              engineRef.current?.unlockAudio();
-              engineRef.current?.setTouchInput({ [field]: val });
-            }}
-          />
-
-          {activeDrawer === 'garage' && (
-            <GarageDrawer
-              vehicleId={previewVehicleId}
-              tuning={tunings[previewVehicleId]}
-              damage={hud.damage}
-              fuelPct={hud.fuelPct}
-              credits={credits}
-              isUnlocked={unlockedVehicles.includes(previewVehicleId)}
-              unlockedVehicles={unlockedVehicles}
-              ownedUpgrades={ownedUpgrades}
-              activeLevel={activeLevel}
-              cameraMode={hud.cameraMode}
-              onSelectVehicle={handleSelectVehicle}
-              onBuyVehicle={handleBuyVehicle}
-              onPurchaseUpgrade={(items, patch) =>
-                handlePurchaseUpgrade(previewVehicleId, items, patch)
-              }
-              onUpdateTuning={handleUpdateTuning}
-              onSetCameraPreset={(preset) => engineRef.current?.setGarageCameraPreset(preset)}
-              onResetTuning={handleResetTuning}
-              onRepair={handleRepairNow}
-              onClose={handleCloseDrawer}
-            />
-          )}
-
-          {(activeDrawer === 'worlds' ||
-            activeDrawer === 'weather' ||
-            activeDrawer === 'audio') && (
-            <WeatherAudioDrawer
-              mode={activeDrawer}
-              gameMode={gameMode}
-              playground={playground}
-              weather={weather}
-              autoWeather={autoWeather}
-              audio={audio}
-              graphics={graphics}
-              liveTimeOfDayHours={hud.timeOfDayHours}
-              headlightsOn={hud.headlightsOn}
-              onSelectMode={(nextMode) => {
-                setGameMode(nextMode);
-                engineRef.current?.setGameMode(nextMode);
-                showToast(
-                  nextMode === 'race'
-                    ? `7-Car Race · ${PLAYGROUND_SPECS[playground].shortName}`
-                    : `Free Roam · ${PLAYGROUND_SPECS[playground].shortName}`
-                );
-              }}
-              onSelectPlayground={handleSelectPlayground}
-              onSelectWeather={handleSelectWeather}
-              onToggleAutoWeather={handleToggleAutoWeather}
-              onUpdateAudio={handleUpdateAudio}
-              onUpdateGraphics={handleUpdateGraphics}
-              onSwitchTab={(tab) => setActiveDrawer(tab)}
-              onClose={handleCloseDrawer}
-            />
-          )}
-        </>
+          }}
+          onToggleTransmission={handleToggleTransmission}
+          onShiftGear={handleShiftGear}
+          onPause={handlePause}
+          onToggleMute={() => handleUpdateAudio({ ...audio, muted: !audio.muted })}
+          onTouchControl={(field, val) => {
+            engineRef.current?.unlockAudio();
+            engineRef.current?.setTouchInput({ [field]: val });
+          }}
+        />
       )}
+
+      {(phase === 'title' || phase === 'playing') && activeDrawer === 'garage' && (
+        <GarageDrawer
+          vehicleId={previewVehicleId}
+          tuning={tunings[previewVehicleId]}
+          damage={hud.damage}
+          fuelPct={hud.fuelPct}
+          credits={credits}
+          isUnlocked={unlockedVehicles.includes(previewVehicleId)}
+          unlockedVehicles={unlockedVehicles}
+          ownedUpgrades={ownedUpgrades}
+          activeLevel={activeLevel}
+          cameraMode={hud.cameraMode}
+          onSelectVehicle={handleSelectVehicle}
+          onBuyVehicle={handleBuyVehicle}
+          onPurchaseUpgrade={(items, patch) =>
+            handlePurchaseUpgrade(previewVehicleId, items, patch)
+          }
+          onUpdateTuning={handleUpdateTuning}
+          onSetCameraPreset={(preset) => engineRef.current?.setGarageCameraPreset(preset)}
+          onResetTuning={handleResetTuning}
+          onRepair={handleRepairNow}
+          onClose={handleCloseDrawer}
+        />
+      )}
+
+      {(phase === 'title' || phase === 'playing') &&
+        (activeDrawer === 'worlds' ||
+          activeDrawer === 'weather' ||
+          activeDrawer === 'audio') && (
+          <WeatherAudioDrawer
+            mode={activeDrawer}
+            gameMode={gameMode}
+            playground={playground}
+            credits={credits}
+            unlockedWorlds={unlockedWorlds}
+            completedLevels={completedLevels}
+            selectedLevelId={selectedLevelId}
+            weather={weather}
+            autoWeather={autoWeather}
+            audio={audio}
+            graphics={graphics}
+            liveTimeOfDayHours={hud.timeOfDayHours}
+            headlightsOn={hud.headlightsOn}
+            onSelectMode={(nextMode) => {
+              setGameMode(nextMode);
+              engineRef.current?.setGameMode(nextMode);
+              showToast(
+                nextMode === 'race'
+                  ? `7-Car Race · ${PLAYGROUND_SPECS[playground].shortName}`
+                  : `Free Roam · ${PLAYGROUND_SPECS[playground].shortName}`
+              );
+            }}
+            onSelectPlayground={handleSelectPlayground}
+            onBuyWorld={handleBuyWorld}
+            onSelectLevel={handleSelectLevel}
+            onSelectWeather={handleSelectWeather}
+            onToggleAutoWeather={handleToggleAutoWeather}
+            onUpdateAudio={handleUpdateAudio}
+            onUpdateGraphics={handleUpdateGraphics}
+            onSwitchTab={(tab) => setActiveDrawer(tab)}
+            onClose={handleCloseDrawer}
+          />
+        )}
+
+      {/* Keep all 6 world thumbnails decoded in DOM across drawer mounts/unmounts */}
+      <div className="hidden" aria-hidden="true">
+        {PLAYGROUND_ORDER.map((pg) => (
+          <img key={pg} src={WORLD_VISUALS[pg].image} alt="" decoding="async" />
+        ))}
+      </div>
 
       {(phase === 'paused' || phase === 'gameover') && (
         <StatusModal
@@ -1328,10 +1566,13 @@ export default function App() {
           earnedCredits={lastRunEarnedCredits}
           nextLevel={nextLevelUnlockedFlag ? nextUnlockedLevel : null}
           newlyUnlockedLevelId={newlyUnlockedLevelId}
+          nextWorldId={nextWorldUnlockedId}
+          newlyUnlockedWorldId={newlyUnlockedWorldId}
           onResume={handleResume}
           onRepairAndContinue={handleRepairAndContinue}
           onRestart={handleRestart}
           onNextLevel={handleAdvanceNextLevel}
+          onEnterNextWorld={handleEnterNextWorld}
           onSwitchMode={handleSwitchMode}
           onOpenGarage={() => {
             setPhase('playing');

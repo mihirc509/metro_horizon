@@ -1,16 +1,44 @@
-import type { LevelDefinition } from './levels';
-import type {
-  DamageState,
-  GearRatioPreset,
-  TireCompoundId,
-  VehicleId,
-  VehicleTuning,
-  WheelFinishId,
-  WheelStyleId,
+import { areAllWorldStagesCompleted, getPreviousWorld, type LevelDefinition } from './levels';
+import {
+  PLAYGROUND_ORDER,
+  type DamageState,
+  type GamePhase,
+  type GearRatioPreset,
+  type LevelId,
+  type PlaygroundId,
+  type TireCompoundId,
+  type VehicleId,
+  type VehicleTuning,
+  type WheelFinishId,
+  type WheelStyleId,
 } from './types';
 
 export const INITIAL_CREDITS = 2500;
 export const FREE_STARTER_VEHICLE: VehicleId = 'land_cruiser';
+export const STARTER_WORLD: PlaygroundId = PLAYGROUND_ORDER[0];
+
+export const WORLD_PRICES: Record<PlaygroundId, number> = {
+  metro_city: 0, // First city unlocked from start
+  pure_highway: 6500,
+  mud_highway: 12000,
+  mountain_climb: 18500,
+  ice_mountain: 26000,
+  desert_oasis: 35000,
+};
+
+export function isWorldUnlocked(
+  worldId: PlaygroundId,
+  unlockedWorlds: readonly PlaygroundId[],
+  completedLevels: readonly LevelId[]
+): boolean {
+  if (worldId === STARTER_WORLD) return true;
+  if (unlockedWorlds.includes(worldId)) return true;
+  const prev = getPreviousWorld(worldId);
+  if (prev && areAllWorldStagesCompleted(prev, completedLevels)) {
+    return true;
+  }
+  return false;
+}
 
 export const VEHICLE_PRICES: Record<VehicleId, number> = {
   land_cruiser: 0, // Free starter vehicle
@@ -23,6 +51,18 @@ export const VEHICLE_PRICES: Record<VehicleId, number> = {
   bentley_continental: 42000,
   bugatti_chiron: 75000,
 };
+
+export function formatVehiclePrice(price: number): string {
+  return Math.max(0, Math.round(price)).toLocaleString('en-US');
+}
+
+export function isGameplaySimulationActive(
+  phase: GamePhase,
+  garagePreview: boolean,
+  menuOpen: boolean
+): boolean {
+  return phase === 'playing' && !garagePreview && !menuOpen;
+}
 
 export const ENGINE_STAGE_PRICES: Record<1 | 2 | 3, number> = {
   1: 0,
@@ -153,12 +193,20 @@ export function getEngineUpgradeRecommendation(
         ? ((tuning.engineStage + 1) as 2 | 3)
         : 3;
 
-  const gearPreset: GearRatioPreset =
-    level.id === 'l2_highway_sprint'
-      ? 'tall'
-      : level.id === 'l5_hajar_pass' || level.id === 'l6_jebel_climb'
-        ? 'short'
-        : 'balanced';
+  const isHighwayOrCityStage =
+    level.id === 'l2_highway_sprint' ||
+    level.playgroundId === 'pure_highway' ||
+    level.playgroundId === 'metro_city';
+  const isClimbStage =
+    level.id === 'l5_hajar_pass' ||
+    level.id === 'l6_jebel_climb' ||
+    level.playgroundId === 'mountain_climb';
+
+  const gearPreset: GearRatioPreset = isHighwayOrCityStage
+    ? 'tall'
+    : isClimbStage
+      ? 'short'
+      : 'balanced';
 
   const stageCost = ENGINE_STAGE_PRICES[targetStage];
   const stageOwned = hasOwnedUpgrade(ownedMap, vehicleId, `engine:${targetStage}`, stageCost);
@@ -184,12 +232,11 @@ export function getEngineUpgradeRecommendation(
         ? 'Tall Desert Sprint Ratios'
         : 'Balanced All-Round Ratios';
 
-  const rationale =
-    level.id === 'l6_jebel_climb' || level.id === 'l5_hajar_pass'
-      ? `Steep rocky climbs on ${level.name} demand extra low-end torque and ${gearLabel}.`
-      : level.id === 'l2_highway_sprint'
-        ? `Long Sheikh Zayed highway straights reward higher boost & ${gearLabel}.`
-        : `${level.name} (${level.trackLengthKm} km) pulls hard through soft sand — boost power keeps momentum.`;
+  const rationale = isClimbStage
+    ? `Steep rocky climbs on ${level.name} demand extra low-end torque and ${gearLabel}.`
+    : isHighwayOrCityStage
+      ? `Long fast straights on ${level.name} reward higher boost & ${gearLabel}.`
+      : `${level.name} (${level.trackLengthKm} km) pulls hard through rough terrain — boost power keeps momentum.`;
 
   const powerGainPct = targetStage === 3 ? 32 : targetStage === 2 ? 16 : 0;
 

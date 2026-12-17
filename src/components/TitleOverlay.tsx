@@ -10,11 +10,20 @@ import {
   Globe,
   Lock,
   MapPin,
+  Maximize2,
+  Minimize2,
   Play,
   Volume2,
   X,
 } from 'lucide-react';
-import { LEVELS, getLevelById, isLevelUnlocked } from '../game/levels';
+import { WORLD_PRICES, isWorldUnlocked } from '../game/economy';
+import {
+  ALL_STAGES,
+  getCompletedCountForWorld,
+  getLevelById,
+  getStagesForWorld,
+  isLevelUnlocked,
+} from '../game/levels';
 import {
   PLAYGROUND_ORDER,
   PLAYGROUND_SPECS,
@@ -27,14 +36,17 @@ import {
   type VehicleId,
 } from '../game/types';
 import { WORLD_VISUALS } from './worldVisuals';
+import { WorldThumbnailImage } from './WorldThumbnailImage';
 
 interface TitleOverlayProps {
   selectedVehicle: VehicleId;
   credits: number;
+  unlockedWorlds: PlaygroundId[];
   selectedLevelId: LevelId;
   completedLevels: LevelId[];
   playground: PlaygroundId;
   hasActiveRun: boolean;
+  isFullscreen: boolean;
   activeMode: GameMode;
   aiDifficulty: AiDifficulty;
   transmissionMode: TransmissionMode;
@@ -47,8 +59,10 @@ interface TitleOverlayProps {
   onOpenGarage: () => void;
   onOpenWorldsWeather: () => void;
   onOpenAudio: () => void;
+  onToggleFullscreen: () => void;
   onSelectLevel: (id: LevelId) => void;
   onSelectPlayground: (id: PlaygroundId) => void;
+  onBuyWorld: (id: PlaygroundId) => boolean;
   onSelectDifficulty: (diff: AiDifficulty) => void;
   onSelectTransmission: (mode: TransmissionMode) => void;
 }
@@ -64,10 +78,12 @@ const DIFFICULTY_OPTIONS: { id: AiDifficulty; label: string }[] = [
 export function TitleOverlay({
   selectedVehicle,
   credits,
+  unlockedWorlds,
   selectedLevelId,
   completedLevels,
   playground,
   hasActiveRun,
+  isFullscreen,
   activeMode,
   aiDifficulty,
   transmissionMode,
@@ -79,8 +95,10 @@ export function TitleOverlay({
   onOpenGarage,
   onOpenWorldsWeather,
   onOpenAudio,
+  onToggleFullscreen,
   onSelectLevel,
   onSelectPlayground,
+  onBuyWorld,
   onSelectDifficulty,
   onSelectTransmission,
 }: TitleOverlayProps) {
@@ -91,6 +109,11 @@ export function TitleOverlay({
   const activeLevel = getLevelById(selectedLevelId);
   const activePlayground = PLAYGROUND_SPECS[playground];
   const activeWorldVisual = WORLD_VISUALS[playground];
+  const activeWorldStages = getStagesForWorld(playground);
+  const activeWorldCompletedCount = getCompletedCountForWorld(playground, completedLevels);
+  const unlockedWorldsCount = PLAYGROUND_ORDER.filter((pg) =>
+    isWorldUnlocked(pg, unlockedWorlds, completedLevels)
+  ).length;
 
   const handlePrimaryStart = () => {
     if (hasActiveRun) {
@@ -188,6 +211,28 @@ export function TitleOverlay({
             <span className="hidden sm:inline">Radio</span>
           </button>
 
+          <button
+            type="button"
+            data-menu-action="fullscreen"
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleFullscreen();
+            }}
+            className="h-9 sm:h-10 w-9 sm:w-10 rounded-xl text-xs font-semibold text-[#f8fafc] hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            style={{
+              backgroundColor: 'rgba(10, 13, 19, 0.90)',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+            }}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-4 h-4 text-[#fbbf24]" />
+            ) : (
+              <Maximize2 className="w-4 h-4 text-[#cbd5e1]" />
+            )}
+          </button>
+
           <div
             className="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl font-mono-tech text-[11px] sm:text-xs font-bold text-[#fbbf24] flex items-center gap-1.5 shrink-0"
             style={{
@@ -245,7 +290,7 @@ export function TitleOverlay({
                   }`}
                 >
                   <Globe className="w-3.5 h-3.5" />
-                  Worlds
+                  Worlds ({unlockedWorldsCount}/6)
                 </button>
                 <button
                   type="button"
@@ -260,7 +305,7 @@ export function TitleOverlay({
                   }`}
                 >
                   <MapPin className="w-3.5 h-3.5" />
-                  Stages ({completedLevels.length}/7)
+                  Stages ({activeWorldCompletedCount}/7)
                 </button>
               </div>
 
@@ -280,52 +325,94 @@ export function TitleOverlay({
                   className="grid grid-cols-2 sm:grid-cols-3 gap-2.5"
                   data-testid="title-playground-picker"
                 >
-                  {PLAYGROUND_ORDER.map((pg) => {
+                  {PLAYGROUND_ORDER.map((pg, idx) => {
                     const info = PLAYGROUND_SPECS[pg];
                     const vis = WORLD_VISUALS[pg];
                     const active = pg === playground;
+                    const unlocked = isWorldUnlocked(pg, unlockedWorlds, completedLevels);
+                    const price = WORLD_PRICES[pg];
+                    const canAfford = credits >= price;
+                    const doneCount = getCompletedCountForWorld(pg, completedLevels);
                     return (
                       <button
                         key={pg}
                         type="button"
                         data-playground-id={pg}
+                        data-world-unlocked={unlocked ? 'true' : 'false'}
                         onClick={() => {
-                          onSelectPlayground(pg);
-                          setMapSheetOpen(false);
+                          if (unlocked) {
+                            onSelectPlayground(pg);
+                            setMapSheetOpen(false);
+                          } else {
+                            const purchased = onBuyWorld(pg);
+                            if (purchased) {
+                              setMapSheetOpen(false);
+                            }
+                          }
                         }}
                         className={`group relative h-24 sm:h-28 rounded-xl overflow-hidden border transition-all cursor-pointer text-left ${
                           active
                             ? 'border-[#f59e0b] ring-2 ring-[#f59e0b]/40'
-                            : 'border-white/15 hover:border-white/40'
+                            : unlocked
+                              ? 'border-white/15 hover:border-white/40'
+                              : canAfford
+                                ? 'border-[#f59e0b]/45 hover:border-[#f59e0b]'
+                                : 'border-white/10 opacity-85 hover:border-white/25'
                         }`}
                       >
-                        <img
+                        <WorldThumbnailImage
                           src={vis.image}
                           alt={info.shortName}
-                          className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          accent={vis.accent}
+                          className={`absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+                            unlocked ? '' : 'grayscale-[55%] brightness-75'
+                          }`}
                         />
                         <div
                           className="absolute inset-0"
                           style={{
-                            background: active
-                              ? 'linear-gradient(180deg, rgba(8,11,16,0.12) 0%, rgba(8,11,16,0.82) 100%)'
-                              : 'linear-gradient(180deg, rgba(8,11,16,0.18) 0%, rgba(8,11,16,0.88) 100%)',
+                            background: !unlocked
+                              ? 'linear-gradient(180deg, rgba(8,11,16,0.34) 0%, rgba(8,11,16,0.92) 100%)'
+                              : active
+                                ? 'linear-gradient(180deg, rgba(8,11,16,0.12) 0%, rgba(8,11,16,0.82) 100%)'
+                                : 'linear-gradient(180deg, rgba(8,11,16,0.18) 0%, rgba(8,11,16,0.88) 100%)',
                           }}
                         />
                         <div className="relative h-full p-2.5 flex flex-col justify-between">
-                          <div className="flex items-center justify-between">
-                            <span
-                              className="w-2 h-2 rounded-full"
-                              style={{ backgroundColor: vis.accent }}
-                            />
-                            {active && (
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="px-1.5 py-0.5 rounded bg-black/60 text-[#cbd5e1] font-mono-tech text-[9px] font-bold border border-white/10">
+                              {unlocked ? `${doneCount}/7` : `W${idx + 1}`}
+                            </span>
+                            {active ? (
                               <span className="px-1.5 py-0.5 rounded bg-[#f59e0b] text-[#090c12] font-mono-tech text-[9px] font-extrabold">
                                 ACTIVE
                               </span>
-                            )}
+                            ) : !unlocked ? (
+                              <span
+                                className={`px-1.5 py-0.5 rounded font-mono-tech text-[9px] font-extrabold flex items-center gap-1 ${
+                                  canAfford
+                                    ? 'bg-[#f59e0b] text-[#090c12]'
+                                    : 'bg-black/75 text-[#fca5a5] border border-red-400/35'
+                                }`}
+                              >
+                                <Lock className="w-2.5 h-2.5" />
+                                {price.toLocaleString()} CR
+                              </span>
+                            ) : doneCount === 7 ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#34d399] shrink-0" />
+                            ) : null}
                           </div>
-                          <div className="font-display text-xs sm:text-sm font-extrabold text-[#f8fafc] leading-tight hud-text-stroke">
-                            {info.shortName}
+                          <div>
+                            <div className="font-display text-xs sm:text-sm font-extrabold text-[#f8fafc] leading-tight hud-text-stroke truncate">
+                              {info.shortName}
+                            </div>
+                            {!unlocked && (
+                              <div className="font-mono-tech text-[9px] text-[#cbd5e1]/85 truncate mt-0.5">
+                                {canAfford
+                                  ? `Unlock ${price.toLocaleString()} CR`
+                                  : `Clear W${idx} 7/7 or ${price.toLocaleString()} CR`}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </button>
@@ -337,7 +424,7 @@ export function TitleOverlay({
                   className="grid grid-cols-2 sm:grid-cols-3 gap-2"
                   data-testid="level-selector"
                 >
-                  {LEVELS.map((lvl) => {
+                  {activeWorldStages.map((lvl) => {
                     const unlocked = isLevelUnlocked(lvl.id, completedLevels);
                     const completed = completedLevels.includes(lvl.id);
                     const selected = lvl.id === selectedLevelId;
@@ -354,31 +441,44 @@ export function TitleOverlay({
                             setMapSheetOpen(false);
                           }
                         }}
-                        className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`relative min-w-0 w-full overflow-hidden text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                           selected
                             ? 'bg-[#f59e0b]/18 border-[#f59e0b]'
                             : unlocked
                               ? 'bg-white/[0.04] border-white/12 hover:bg-white/[0.09]'
-                              : 'bg-white/[0.02] border-white/5 opacity-50'
+                              : 'bg-white/[0.02] border-white/5'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono-tech text-[11px] font-bold text-[#f59e0b]">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`font-mono-tech text-[11px] font-bold shrink-0 ${
+                                unlocked ? 'text-[#f59e0b]' : 'text-[#f59e0b]/50'
+                              }`}
+                            >
                               S{lvl.number}
                             </span>
-                            <span className="font-display text-xs font-bold text-[#f8fafc] truncate">
+                            <span
+                              className={`font-display text-xs font-bold truncate ${
+                                unlocked ? 'text-[#f8fafc]' : 'text-[#94a3b8]/65'
+                              }`}
+                            >
                               {lvl.name}
                             </span>
                             {completed && (
                               <CheckCircle2 className="w-3.5 h-3.5 text-[#34d399] shrink-0" />
                             )}
                           </div>
-                          <div className="font-mono-tech text-[10px] text-[#94a3b8] mt-0.5">
+                          <div
+                            className={`font-mono-tech text-[10px] mt-0.5 truncate ${
+                              unlocked ? 'text-[#94a3b8]' : 'text-[#64748b]/80'
+                            }`}
+                          >
+                            {lvl.laps > 1 ? `${lvl.laps}L · ` : ''}
                             +{lvl.winRewardCredits.toLocaleString()} CR
                           </div>
                         </div>
-                        {!unlocked && <Lock className="w-3.5 h-3.5 text-[#fca5a5] shrink-0" />}
+                        {!unlocked && <Lock className="w-3.5 h-3.5 text-[#fca5a5]/55 shrink-0" />}
                       </button>
                     );
                   })}
@@ -424,19 +524,20 @@ export function TitleOverlay({
               </button>
             </div>
 
-            {/* Visual World Selector with Background Image Preview */}
+            {/* Visual World & Stage Selector with Background Image Preview */}
             <button
               type="button"
               data-testid="open-map-picker-btn"
               onClick={() => {
-                setMapTab(activeMode === 'race' && playground === 'desert_oasis' ? 'stages' : 'worlds');
+                setMapTab(activeMode === 'race' ? 'stages' : 'worlds');
                 setMapSheetOpen((prev) => !prev);
               }}
               className="relative flex-1 min-h-[42px] rounded-xl overflow-hidden border border-white/15 hover:border-[#f59e0b]/70 flex items-center justify-between px-3 transition-all cursor-pointer"
             >
-              <img
+              <WorldThumbnailImage
                 src={activeWorldVisual.image}
                 alt={activePlayground.shortName}
+                accent={activeWorldVisual.accent}
                 className="absolute inset-0 w-full h-full object-cover opacity-55"
               />
               <div
@@ -449,8 +550,8 @@ export function TitleOverlay({
               <div className="relative flex items-center gap-2 min-w-0">
                 <Globe className="w-4 h-4 text-[#fbbf24] shrink-0" />
                 <span className="font-display text-xs sm:text-sm font-bold text-[#f8fafc] truncate">
-                  {activeMode === 'race' && playground === 'desert_oasis'
-                    ? `S${activeLevel.number} · ${activeLevel.name}`
+                  {activeMode === 'race'
+                    ? `${activePlayground.shortName} · S${activeLevel.number} ${activeLevel.name}`
                     : activePlayground.shortName}
                 </span>
               </div>
@@ -527,8 +628,8 @@ export function TitleOverlay({
               </div>
             </div>
 
-            <span className="text-[11px] font-mono-tech text-[#94a3b8]">
-              {PLAYGROUND_ORDER.length} Worlds · 9 Cars
+            <span className="text-[11px] font-mono-tech text-[#94a3b8] whitespace-nowrap">
+              {completedLevels.length}/{ALL_STAGES.length} Stages · {unlockedWorldsCount}/6 Worlds
             </span>
           </div>
         </div>

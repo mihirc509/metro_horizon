@@ -23,6 +23,7 @@ import {
   WHEEL_FINISH_PRICES,
   WHEEL_STYLE_PRICES,
   computeRepairCost,
+  formatVehiclePrice,
   hasOwnedUpgrade,
   type OwnedUpgradesMap,
 } from '../game/economy';
@@ -242,7 +243,7 @@ export function GarageDrawer({
           <div className="p-3 sm:p-4 max-h-[30vh] sm:max-h-[246px] landscape-garage-body overflow-y-auto ui-scroll">
             {tab === 'vehicle' && (
               <div
-                className="grid grid-cols-2 sm:grid-cols-3 gap-2"
+                className="grid grid-cols-2 lg:grid-cols-3 gap-2"
                 data-testid="garage-fleet-grid"
               >
                 {VEHICLE_ORDER.map((id) => {
@@ -257,7 +258,7 @@ export function GarageDrawer({
                       type="button"
                       data-garage-vehicle={id}
                       onClick={() => onSelectVehicle(id)}
-                      className={`group relative text-left px-3 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 overflow-hidden ${
+                      className={`group relative text-left px-2.5 sm:px-3 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 overflow-hidden ${
                         active
                           ? 'bg-gradient-to-br from-amber-500/20 to-amber-500/5 border-[#f59e0b]'
                           : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07] hover:border-white/25'
@@ -268,7 +269,7 @@ export function GarageDrawer({
                           className="w-2.5 h-6 rounded-full shrink-0 border border-white/20"
                           style={{ backgroundColor: swatch }}
                         />
-                        <span className="font-display font-bold text-xs sm:text-[13px] text-[#f8fafc] truncate">
+                        <span className="font-display font-bold text-xs sm:text-[13px] text-[#f8fafc] leading-tight">
                           {v.shortName}
                         </span>
                       </div>
@@ -281,9 +282,12 @@ export function GarageDrawer({
                           {active ? <Check className="w-3.5 h-3.5" /> : 'OWNED'}
                         </span>
                       ) : (
-                        <span className="font-mono-tech text-[10px] font-bold text-[#fbbf24] flex items-center gap-0.5 shrink-0 tabular-nums">
+                        <span
+                          className="font-mono-tech text-[10px] font-bold text-[#fbbf24] flex items-center gap-0.5 shrink-0 tabular-nums"
+                          data-testid={`garage-price-badge-${id}`}
+                        >
                           <Lock className="w-3 h-3" />
-                          {price >= 1000 ? `${Math.round(price / 1000)}k` : price}
+                          {formatVehiclePrice(price)}
                         </span>
                       )}
                     </button>
@@ -598,7 +602,7 @@ export function GarageDrawer({
                 }`}
               >
                 <Lock className="w-4 h-4 shrink-0" />
-                Unlock · {vehiclePrice.toLocaleString()}
+                Unlock · {formatVehiclePrice(vehiclePrice)}
               </button>
             ) : (
               <button

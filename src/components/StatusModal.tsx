@@ -1,18 +1,25 @@
 import {
   Car,
-  CloudSun,
   Coins,
   Compass,
   Flag,
+  Globe,
   LogOut,
   Play,
+  Radio,
   RotateCcw,
   Sparkles,
-  Volume2,
+  Wrench,
 } from 'lucide-react';
 import type { GameOverReason } from '../game/engine';
 import type { LevelDefinition } from '../game/levels';
-import type { GameMode, HudSnapshot, LevelId } from '../game/types';
+import {
+  PLAYGROUND_SPECS,
+  type GameMode,
+  type HudSnapshot,
+  type LevelId,
+  type PlaygroundId,
+} from '../game/types';
 
 interface StatusModalProps {
   mode: 'paused' | GameOverReason;
@@ -21,10 +28,13 @@ interface StatusModalProps {
   earnedCredits?: number;
   nextLevel?: LevelDefinition | null;
   newlyUnlockedLevelId?: LevelId | null;
+  nextWorldId?: PlaygroundId | null;
+  newlyUnlockedWorldId?: PlaygroundId | null;
   onResume: () => void;
   onRepairAndContinue: () => void;
   onRestart: () => void;
   onNextLevel?: () => void;
+  onEnterNextWorld?: (worldId: PlaygroundId) => void;
   onSwitchMode: (nextMode: GameMode) => void;
   onOpenGarage: () => void;
   onOpenWorlds: () => void;
@@ -46,10 +56,13 @@ export function StatusModal({
   earnedCredits = 0,
   nextLevel = null,
   newlyUnlockedLevelId = null,
+  nextWorldId = null,
+  newlyUnlockedWorldId = null,
   onResume,
   onRepairAndContinue,
   onRestart,
   onNextLevel,
+  onEnterNextWorld,
   onSwitchMode,
   onOpenGarage,
   onOpenWorlds,
@@ -94,7 +107,10 @@ export function StatusModal({
           {title}
         </h2>
 
-        {mode !== 'paused' && (earnedCredits > 0 || (mode === 'race_win' && newlyUnlockedLevelId && nextLevel)) && (
+        {mode !== 'paused' &&
+          (earnedCredits > 0 ||
+            (mode === 'race_win' && newlyUnlockedLevelId && nextLevel) ||
+            (mode === 'race_win' && newlyUnlockedWorldId)) && (
           <div className="mt-3 space-y-1.5">
             {earnedCredits > 0 && (
               <div
@@ -123,7 +139,25 @@ export function StatusModal({
                 }}
               >
                 <Sparkles className="w-4 h-4 text-[#34d399] shrink-0" />
-                <span>Unlocked Stage {nextLevel.number}</span>
+                <span>
+                  Unlocked Stage {nextLevel.number} · {nextLevel.name}
+                </span>
+              </div>
+            )}
+
+            {mode === 'race_win' && newlyUnlockedWorldId && (
+              <div
+                className="px-3 py-2 rounded-xl flex items-center gap-2 text-xs font-semibold text-[#fde68a]"
+                style={{
+                  backgroundColor: 'rgba(245, 158, 11, 0.18)',
+                  border: '1px solid rgba(251, 191, 36, 0.55)',
+                }}
+                data-testid="world-unlocked-banner"
+              >
+                <Globe className="w-4 h-4 text-[#fbbf24] shrink-0" />
+                <span>
+                  World Unlocked · {PLAYGROUND_SPECS[newlyUnlockedWorldId].shortName}
+                </span>
               </div>
             )}
           </div>
@@ -198,7 +232,17 @@ export function StatusModal({
               onClick={onNextLevel}
               className="w-full py-2.5 rounded-xl bg-[#10b981] hover:bg-[#34d399] text-[#042f2e] font-display font-extrabold text-sm cursor-pointer transition-colors"
             >
-              Next Stage
+              Next Stage · S{nextLevel.number}
+            </button>
+          ) : mode === 'race_win' && !nextLevel && nextWorldId && onEnterNextWorld ? (
+            <button
+              type="button"
+              data-start="true"
+              onClick={() => onEnterNextWorld(nextWorldId)}
+              className="w-full py-2.5 rounded-xl bg-[#10b981] hover:bg-[#34d399] text-[#042f2e] font-display font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            >
+              <Globe className="w-4 h-4" />
+              Enter {PLAYGROUND_SPECS[nextWorldId].shortName}
             </button>
           ) : mode === 'race_win' || mode === 'race_loss' || mode === 'all_checkpoints' ? (
             <button
@@ -242,7 +286,7 @@ export function StatusModal({
                 onClick={onOpenWorlds}
                 className="py-2 px-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[#f8fafc] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <CloudSun className="w-3.5 h-3.5 text-[#38bdf8]" />
+                <Globe className="w-3.5 h-3.5 text-[#38bdf8]" />
                 Worlds
               </button>
               <button
@@ -250,7 +294,7 @@ export function StatusModal({
                 onClick={onOpenAudio}
                 className="py-2 px-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[#f8fafc] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Volume2 className="w-3.5 h-3.5 text-[#34d399]" />
+                <Radio className="w-3.5 h-3.5 text-[#34d399]" />
                 Radio
               </button>
             </div>

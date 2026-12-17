@@ -13,7 +13,7 @@ import { DesertAudioEngine } from './audio';
 import { cloneDamageState } from './damage';
 import { computeWheelDustEmission } from './desertParticles';
 import type { DebugColliderShape, DestructibleHitEvent } from './destructibles';
-import { computeRepairCost } from './economy';
+import { computeRepairCost, isGameplaySimulationActive } from './economy';
 import {
   buildFreeRoamRevenueSnapshot,
   createFreeRoamRevenueState,
@@ -21,9 +21,9 @@ import {
   type FreeRoamRevenueState,
 } from './freeroamEconomy';
 import {
-  LEVELS,
   computeTrackLengthKm,
   getLevelById,
+  getStagesForWorld,
   type LevelDefinition,
   type LevelGate,
 } from './levels';
@@ -60,7 +60,6 @@ import {
   didCrossGateArchway,
   findNearestLandmarkName,
   getActivePlayground,
-  getPlaygroundFreeRoamGates,
   setActivePlayground,
   terrainHeightFast,
 } from './terrain';
@@ -252,6 +251,7 @@ export class OffroadGameEngine {
   private interpPlayerPose: VehiclePoseSnapshot;
   private cameraMode: CameraMode = 'chase';
   private garagePreview = false;
+  private menuOpen = false;
   private physicsDebugViz: PhysicsDebugVisualizer;
 
   // 6 Computer AI Rival Slots + Marker Geometry
@@ -275,7 +275,7 @@ export class OffroadGameEngine {
   private goAnnounced = false;
 
   // Level, Economy & Cabin Controls state
-  private activeLevel: LevelDefinition = LEVELS[0];
+  private activeLevel: LevelDefinition = getStagesForWorld('metro_city')[0];
   private credits = 2500;
   private hornActive = false;
   private wipersMode: WiperMode = 'auto';
@@ -302,7 +302,7 @@ export class OffroadGameEngine {
   private aeroSlots: AeroStreakSlot[] = [];
 
   // Exploration & progression metrics
-  private checkpointCollected: boolean[] = LEVELS[0].gates.map(() => false);
+  private checkpointCollected: boolean[] = getStagesForWorld('metro_city')[0].gates.map(() => false);
   private distanceMeters = 0;
   private topSpeedKmh = 0;
   private driftScore = 0;
@@ -354,7 +354,7 @@ export class OffroadGameEngine {
     initialAudio: AudioSettings,
     callbacks: EngineCallbacks,
     initialGraphics?: GraphicsSettings,
-    initialLevelId: LevelId = 'l1_badayer_circuit',
+    initialLevelId: LevelId = 'mc_1_bayfront_sprint',
     initialCredits = 2500
   ) {
     this.container = container;
@@ -412,9 +412,10 @@ export class OffroadGameEngine {
     this.scene.environment = this.hdrBank.getTexture('sunny');
     this.scene.environmentIntensity = 1.05;
 
-    // Launch directly into the brand-new Horizon Bay Metro City map by default
-    setActivePlayground('metro_city');
-    this.playgroundId = 'metro_city';
+    // Initialize into the selected stage's world (Marina Crest by default)
+    const startWorld = this.activeLevel.playgroundId;
+    setActivePlayground(startWorld);
+    this.playgroundId = startWorld;
 
     this.world = buildDubaiDesertWorld(this.renderer);
     this.world.setStageCheckpoints(this.getActiveGates(), this.gameMode === 'race');
@@ -441,16 +442,13 @@ export class OffroadGameEngine {
 
     this.audio = new DesertAudioEngine(initialAudio);
 
-    // Player SUV & Pose Interpolation Buffers (spawn on Marina Crest Bayfront Palm Walk overlooking skyline & yacht marina)
-    const initSpawnX = this.playgroundId === 'metro_city' ? 96 : this.activeLevel.spawnX;
-    const initSpawnZ = this.playgroundId === 'metro_city' ? 24 : this.activeLevel.spawnZ;
-    const initSpawnYaw = this.playgroundId === 'metro_city' ? 0 : this.activeLevel.spawnYaw;
+    // Player Vehicle & Pose Interpolation Buffers (spawn cleanly at active stage start)
     this.state = createVehicleState(
       this.vehicleId,
       this.tuning,
-      initSpawnX,
-      initSpawnZ,
-      initSpawnYaw
+      this.activeLevel.spawnX,
+      this.activeLevel.spawnZ,
+      this.activeLevel.spawnYaw
     );
     this.prevPlayerPose = captureVehiclePose(this.state);
     this.currPlayerPose = captureVehiclePose(this.state);
@@ -661,6 +659,7 @@ export class OffroadGameEngine {
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     this.postPipeline.setSize(w, h, pr);
+    this.renderNow(false, false);
   }
 
   public unlockAudio(): void {
@@ -676,25 +675,24 @@ export class OffroadGameEngine {
     this.emitHudSnapshot();
   }
 
-  public setPlayground(id: PlaygroundId, applyDefaultWeather = true): void {
+  public setPlayground(id: PlaygroundId, applyDefaultWeather = true, levelId?: LevelId): void {
+    const candidate = levelId ? getLevelById(levelId) : getStagesForWorld(id)[0];
+    this.activeLevel = candidate.playgroundId === id ? candidate : getStagesForWorld(id)[0];
     this.playgroundId = id;
     const changed = setActivePlayground(id);
     if (changed) {
-      this.world.rebuildForPlayground(id);
+      this.world.rebuildForPlayground(id, this.activeLevel.spawnX, this.activeLevel.spawnZ);
     }
-    this.world.setStageCheckpoints(this.getActiveGates(), this.gameMode === 'race');
+    const activeGates = this.getActiveGates();
+    this.checkpointCollected = activeGates.map(() => false);
+    this.aiDifficulty = this.activeLevel.aiDifficulty;
+    this.world.setStageCheckpoints(activeGates, this.gameMode === 'race');
     if (applyDefaultWeather) {
-      const weatherForPlayground: Record<PlaygroundId, WeatherMode> = {
-        metro_city: 'desert_sunset',
-        desert_oasis: 'clear_sun',
-        pure_highway: 'clear_sun',
-        mud_highway: 'monsoon_rain',
-        mountain_climb: 'desert_sunset',
-        ice_mountain: 'mixed_playground',
-      };
-      this.setWeather(weatherForPlayground[id]);
+      this.weather.setMode(this.activeLevel.weather, !this.graphics.dayNightCycle);
+      this.graphics.timeOfDayHours = this.weather.timeOfDayHours;
     }
     this.resetRun(true);
+    this.renderNow(true, true);
   }
 
   public setBestRaceTime(sec: number | null): void {
@@ -750,19 +748,26 @@ export class OffroadGameEngine {
   }
 
   public setLevel(levelId: LevelId, applyLevelWeather = false): void {
-    this.activeLevel = getLevelById(levelId);
+    const nextLevel = getLevelById(levelId);
+    if (nextLevel.playgroundId !== this.playgroundId) {
+      this.setPlayground(nextLevel.playgroundId, applyLevelWeather, nextLevel.id);
+      return;
+    }
+    this.activeLevel = nextLevel;
     const activeGates = this.getActiveGates();
     this.world.setStageCheckpoints(activeGates, this.gameMode === 'race');
     this.checkpointCollected = activeGates.map(() => false);
     this.aiDifficulty = this.activeLevel.aiDifficulty;
     if (applyLevelWeather) {
-      this.setWeather(this.activeLevel.weather);
+      this.weather.setMode(this.activeLevel.weather, !this.graphics.dayNightCycle);
+      this.graphics.timeOfDayHours = this.weather.timeOfDayHours;
     }
     if (this.phase === 'title' || this.phase === 'playing') {
       this.resetRun(true);
     } else {
       this.emitHudSnapshot();
     }
+    this.renderNow(true, applyLevelWeather);
   }
 
   public setHorn(active: boolean): void {
@@ -848,10 +853,9 @@ export class OffroadGameEngine {
     const pack = pickAiRivalGrid(this.vehicleId, this.activeLevel.aiVehicleId);
     const diffProfile = AI_DIFFICULTY_PROFILES[this.aiDifficulty];
     const lvl = this.activeLevel;
-    const isCustomPlayground = this.playgroundId !== 'desert_oasis';
-    const baseSpawnX = this.playgroundId === 'metro_city' ? 96 : isCustomPlayground ? 0 : lvl.spawnX;
-    const baseSpawnZ = this.playgroundId === 'metro_city' ? 24 : isCustomPlayground ? 8 : lvl.spawnZ;
-    const baseSpawnYaw = isCustomPlayground ? 0 : lvl.spawnYaw;
+    const baseSpawnX = lvl.spawnX;
+    const baseSpawnZ = lvl.spawnZ;
+    const baseSpawnYaw = lvl.spawnYaw;
     const fwdX = -Math.sin(baseSpawnYaw);
     const fwdZ = -Math.cos(baseSpawnYaw);
     const rightX = Math.cos(baseSpawnYaw);
@@ -918,17 +922,20 @@ export class OffroadGameEngine {
     if (mode === 'free_roam') {
       this.world.guidanceArrow.visible = false;
     }
-    if (this.phase === 'playing' && !this.garagePreview) {
+    if (isGameplaySimulationActive(this.phase, this.garagePreview, this.menuOpen)) {
       this.resetRun(true);
+      this.renderNow(true, false);
     } else {
       this.setAiSlotsVisible(false);
       this.emitHudSnapshot();
+      this.renderNow(false, false);
     }
   }
 
   public startSession(mode: GameMode): void {
     this.gameMode = mode;
     this.garagePreview = false;
+    this.menuOpen = false;
     this.phase = 'playing';
     this.keysHeld.clear();
     this.touchInput = {};
@@ -939,6 +946,7 @@ export class OffroadGameEngine {
       this.world.guidanceArrow.visible = false;
     }
     this.resetRun(true);
+    this.renderNow(true, false);
   }
 
   public setPhase(next: GamePhase): void {
@@ -951,11 +959,22 @@ export class OffroadGameEngine {
     if (next === 'playing' && prev === 'title') {
       this.audio.unlock();
       this.garagePreview = false;
+      this.menuOpen = false;
       this.chaseHeading = this.state.yaw;
     }
     if (next === 'title') {
+      this.garagePreview = false;
       this.setAiSlotsVisible(false);
       this.world.guidanceArrow.visible = false;
+    }
+    this.renderNow(next === 'title' || (next === 'playing' && prev === 'title'), false);
+  }
+
+  public setMenuOpen(open: boolean): void {
+    this.menuOpen = open;
+    if (open) {
+      this.keysHeld.clear();
+      this.touchInput = {};
     }
   }
 
@@ -975,6 +994,7 @@ export class OffroadGameEngine {
       }
       this.setAiSlotsVisible(this.phase === 'playing' && this.gameMode === 'race');
     }
+    this.renderNow(true, false);
   }
 
   public setVehicle(id: VehicleId, tuning: VehicleTuning): void {
@@ -1014,6 +1034,7 @@ export class OffroadGameEngine {
     const showRivals = this.gameMode === 'race' && this.phase === 'playing';
     this.rebuildAiRivalsForPlayer(showRivals);
     this.emitHudSnapshot();
+    this.renderNow(true, false);
   }
 
   public setTuning(tuning: VehicleTuning): void {
@@ -1077,12 +1098,14 @@ export class OffroadGameEngine {
       }
     }
     this.emitHudSnapshot();
+    this.renderNow(false, false);
   }
 
   public setWeather(mode: WeatherMode): void {
     this.weather.setMode(mode, !this.graphics.dayNightCycle);
     this.graphics.timeOfDayHours = this.weather.timeOfDayHours;
     this.emitHudSnapshot();
+    this.renderNow(false, true);
   }
 
   public setAutoWeather(enabled: boolean): void {
@@ -1141,17 +1164,20 @@ export class OffroadGameEngine {
     this.graphics.timeOfDayHours = ((hours % 24) + 24) % 24;
     this.weather.setTimeOfDay(this.graphics.timeOfDayHours);
     this.emitHudSnapshot();
+    this.renderNow(false, true);
   }
 
   public setHeadlightMode(mode: HeadlightMode): void {
     this.graphics.headlightMode = mode;
     this.weather.setHeadlightMode(mode);
     this.emitHudSnapshot();
+    this.renderNow(false, true);
   }
 
   public setCameraMode(mode: CameraMode): void {
     this.cameraMode = mode;
     this.emitHudSnapshot();
+    this.renderNow(true, false);
   }
 
   public setGarageCameraPreset(preset: 'hero' | 'front' | 'side' | 'rear' | 'cockpit'): void {
@@ -1179,6 +1205,7 @@ export class OffroadGameEngine {
       }
     }
     this.emitHudSnapshot();
+    this.renderNow(true, false);
   }
 
   public cycleCameraMode(): CameraMode {
@@ -1187,6 +1214,7 @@ export class OffroadGameEngine {
     const next = order[(idx + 1) % order.length];
     this.cameraMode = next;
     this.emitHudSnapshot();
+    this.renderNow(true, false);
     return next;
   }
 
@@ -1261,14 +1289,13 @@ export class OffroadGameEngine {
 
   public resetRun(resetCheckpoints = false): void {
     const isRace = this.gameMode === 'race' && this.phase !== 'title';
-    const isCustomPlayground = this.playgroundId !== 'desert_oasis';
     const lvl = this.activeLevel;
     const activeGates = this.getActiveGates();
-    const spawnYaw = isCustomPlayground ? 0 : lvl.spawnYaw;
+    const spawnYaw = lvl.spawnYaw;
     const rightX = Math.cos(spawnYaw);
     const rightZ = -Math.sin(spawnYaw);
-    const baseAnchorX = this.playgroundId === 'metro_city' ? 96 : isCustomPlayground ? 0 : lvl.spawnX;
-    const baseAnchorZ = this.playgroundId === 'metro_city' ? 24 : isCustomPlayground ? 8 : lvl.spawnZ;
+    const baseAnchorX = lvl.spawnX;
+    const baseAnchorZ = lvl.spawnZ;
     const spawnX = isRace ? baseAnchorX - rightX * 2.5 : baseAnchorX;
     const spawnZ = isRace ? baseAnchorZ - rightZ * 2.5 : baseAnchorZ;
 
@@ -1359,7 +1386,7 @@ export class OffroadGameEngine {
   }
 
   private readInput(): InputState {
-    if (this.phase !== 'playing' || this.garagePreview) {
+    if (!isGameplaySimulationActive(this.phase, this.garagePreview, this.menuOpen)) {
       return { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false };
     }
     const k = this.keysHeld;
@@ -1384,10 +1411,6 @@ export class OffroadGameEngine {
   }
 
   private getActiveGates(): LevelGate[] {
-    if (this.playgroundId !== 'desert_oasis') {
-      const pgGates = getPlaygroundFreeRoamGates(this.playgroundId);
-      if (pgGates) return pgGates;
-    }
     return this.activeLevel.gates;
   }
 
@@ -1512,7 +1535,8 @@ export class OffroadGameEngine {
    * jumps, and gate crossings behave identically across 30Hz, 60Hz, and 144Hz monitors.
    */
   private stepSimulationFixed(stepDt: number, input: InputState): void {
-    if (this.phase === 'playing' && this.gameMode === 'race' && !this.garagePreview && this.raceCountdownSec <= 0) {
+    const simActive = isGameplaySimulationActive(this.phase, this.garagePreview, this.menuOpen);
+    if (simActive && this.gameMode === 'race' && this.raceCountdownSec <= 0) {
       this.raceElapsedSec += stepDt;
     }
 
@@ -1543,12 +1567,12 @@ export class OffroadGameEngine {
       this.transmissionMode
     );
 
-    if (events.gearChanged && this.phase === 'playing' && !this.garagePreview) {
+    if (events.gearChanged && simActive) {
       this.audio.playGearShift(this.state.gear > prevGear);
     }
 
     // Medium dune-hop landing feedback (adds tactile suspension thud even below hard-crash threshold)
-    if (this.prevAirTime > 0.25 && this.state.airTime === 0 && this.phase === 'playing' && !this.garagePreview) {
+    if (this.prevAirTime > 0.25 && this.state.airTime === 0 && simActive) {
       const hopIntensity = Math.min(0.65, this.prevAirTime * 0.55);
       this.cameraTrauma = Math.min(1, this.cameraTrauma + hopIntensity * 0.34);
       if (events.landedHard <= 0.12) {
@@ -1568,7 +1592,7 @@ export class OffroadGameEngine {
 
     // Step 6 Computer AI Rivals in 7-Car Race Pack with parallel racing lines
     const aiLaneOffsets = [2.4, -2.4, 1.4, -1.4, 2.8, -2.8];
-    if (this.phase === 'playing' && this.gameMode === 'race' && !this.garagePreview) {
+    if (simActive && this.gameMode === 'race') {
       for (let i = 0; i < this.aiSlots.length; i++) {
         const slot = this.aiSlots[i];
         const aiPrevX = slot.state.x;
@@ -1793,8 +1817,8 @@ export class OffroadGameEngine {
       this.callbacks.onToast('Bedouin Camp Repair Bay · 100% Integrity');
     }
 
-    // Player metrics & multi-lap stage gate progression
-    if (this.phase === 'playing') {
+    // Player metrics & multi-lap stage gate progression (strictly disabled in title/attract or menu states)
+    if (isGameplaySimulationActive(this.phase, this.garagePreview, this.menuOpen)) {
       const stepDist = Math.hypot(this.state.x - this.prevX, this.state.z - this.prevZ);
       if (stepDist < 12) this.distanceMeters += stepDist;
       this.prevX = this.state.x;
@@ -1860,7 +1884,7 @@ export class OffroadGameEngine {
             }
           }
         }
-      } else if (!this.garagePreview) {
+      } else {
         const revOut = stepFreeRoamRevenue(this.freeRoamRevenue, {
           dt: stepDt,
           stepDistMeters: stepDist < 12 ? stepDist : 0,
@@ -1973,11 +1997,11 @@ export class OffroadGameEngine {
       this.callbacks.onWeatherChange(activeWeather);
     }
 
-    // 2. Fixed-Timestep Simulation Step
+    // 2. Fixed-Timestep Simulation Step (paused during attract/title or open menu drawers)
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
-    } else if (this.phase === 'playing' || this.phase === 'title') {
-      if (this.phase === 'playing' && this.gameMode === 'race' && !this.garagePreview) {
+    } else if (isGameplaySimulationActive(this.phase, this.garagePreview, this.menuOpen)) {
+      if (this.gameMode === 'race') {
         if (this.raceCountdownSec > 0) {
           const countdownDt = Math.min(Math.max(rawDt, 0.001), 0.25);
           this.raceCountdownSec = Math.max(0, this.raceCountdownSec - countdownDt);
@@ -2227,7 +2251,7 @@ export class OffroadGameEngine {
       this.state.isDrifting,
       this.weather.sandStormIntensity,
       this.weather.rainIntensity,
-      this.phase === 'playing' && !this.garagePreview,
+      isGameplaySimulationActive(this.phase, this.garagePreview, this.menuOpen),
       dt,
       this.weather.nightFactor,
       this.weather.windSpeed,
@@ -2544,7 +2568,93 @@ export class OffroadGameEngine {
     }
   }
 
-  private updateCamera(dt: number): void {
+  private renderNow(snapCamera = false, snapWeather = false): void {
+    if (this.destroyed) return;
+    this.weather.update(
+      0.016,
+      this.state.x,
+      this.state.z,
+      this.renderer,
+      this.scene,
+      this.hdrBank,
+      this.world.terrainMaterial,
+      snapWeather
+    );
+    this.graphics.timeOfDayHours = this.weather.timeOfDayHours;
+
+    const activeGates = this.getActiveGates();
+    const activeGateIdx = this.getActiveTargetGateIndex();
+    const targetGate = activeGateIdx >= 0 ? activeGates[activeGateIdx] : activeGates[0];
+    const targetDir = computeTargetDirection(
+      this.state.x,
+      this.state.z,
+      this.state.yaw,
+      targetGate.x,
+      targetGate.z
+    );
+
+    copyVehiclePose(this.state, this.currPlayerPose);
+    syncVehicleRig(
+      this.vehicleRig,
+      this.state,
+      this.vehicleId,
+      this.tuning.rideHeight,
+      this.weather.headlightStrength,
+      this.elapsedSec,
+      this.currPlayerPose,
+      this.buildCabinTelemetry(targetDir.hudArrowDeg)
+    );
+
+    for (const slot of this.aiSlots) {
+      if (!slot.rig.root.visible) continue;
+      copyVehiclePose(slot.state, slot.currPose);
+      syncVehicleRig(
+        slot.rig,
+        slot.state,
+        slot.vehicleId,
+        slot.tuning.rideHeight,
+        this.weather.headlightStrength,
+        this.elapsedSec,
+        slot.currPose
+      );
+    }
+
+    this.world.updateWorld(
+      0.016,
+      this.elapsedSec,
+      this.state.x,
+      this.state.y,
+      this.state.z,
+      this.weather.sandStormIntensity,
+      this.weather.rainIntensity,
+      this.weather.nightFactor,
+      this.checkpointCollected,
+      activeGateIdx,
+      this.weather.windX,
+      this.weather.windZ,
+      this.weather.sunDirX,
+      this.weather.sunDirY,
+      this.weather.sunDirZ,
+      this.weather.atmosphere.skyHorizonHex,
+      this.weather.atmosphere.sunColorHex,
+      activeGateIdx >= 0 ? { x: targetGate.x, z: targetGate.z } : null
+    );
+
+    if (snapCamera) {
+      this.chaseHeading = this.state.yaw;
+      this.camLatSway = 0;
+    }
+    this.updateCamera(0.016, snapCamera);
+
+    this.postPipeline.updateAtmosphere(
+      this.weather.atmosphere,
+      this.weather.lightningFlash,
+      this.camera
+    );
+    this.postPipeline.render(this.scene, this.camera);
+  }
+
+  private updateCamera(dt: number, snap = false): void {
     const spec = VEHICLE_SPECS[this.vehicleId];
     const camCfg = spec.cameraOffsets;
     const sinY = Math.sin(this.state.yaw);
@@ -2567,27 +2677,9 @@ export class OffroadGameEngine {
       spec.category === 'hypercar' ||
       spec.category === 'luxury_gt';
 
-    if (this.phase === 'title') {
-      const orbitDrift = Math.sin(this.elapsedSec * 0.24) * 0.12 + this.titlePointerX * 0.14;
-      const isMarinaTitle = this.playgroundId === 'metro_city';
-      const angle = (isMarinaTitle ? 0.36 : 2.38) + orbitDrift;
-      const dist = camCfg.garageDist * (isMarinaTitle ? 0.96 : 1.02);
-      const hOff = isLowCar ? 0.92 : isMarinaTitle ? 1.38 : 1.24;
-      _desiredCamPos.set(
-        this.state.x + Math.sin(angle) * dist,
-        this.state.y + hOff - this.titlePointerY * 0.28,
-        this.state.z + Math.cos(angle) * dist
-      );
-      const lookLeftShift = isMarinaTitle ? -0.45 : -1.35;
-      _desiredLookAt.set(
-        this.state.x + lookLeftShift,
-        this.state.y + (isLowCar ? 0.22 : isMarinaTitle ? 0.58 : 0.36),
-        this.state.z + (isMarinaTitle ? -4.5 : 0.55)
-      );
-      this.camera.up.copy(_worldUpVec);
-    } else if (this.garagePreview || this.cameraMode === 'garage') {
+    if (this.garagePreview || this.cameraMode === 'garage') {
       // 5. Garage Inspection Camera (auto-rotates gently when in Hero mode, pauses on manual drag or angle snap)
-      if (this.garagePreview && this.garageAutoRotate && !this.isDraggingOrbit && this.cameraMode === 'garage') {
+      if (!snap && this.garagePreview && this.garageAutoRotate && !this.isDraggingOrbit && this.cameraMode === 'garage') {
         this.orbitYaw += dt * 0.22;
       }
       const isTallRig = spec.bodyHeight > 1.9;
@@ -2627,6 +2719,24 @@ export class OffroadGameEngine {
         _desiredCamPos.y = camGroundY + 0.85;
       }
       _desiredLookAt.set(this.state.x, this.state.y + centerLift, this.state.z);
+      this.camera.up.copy(_worldUpVec);
+    } else if (this.phase === 'title') {
+      const orbitDrift = Math.sin(this.elapsedSec * 0.24) * 0.12 + this.titlePointerX * 0.14;
+      const isMarinaTitle = this.playgroundId === 'metro_city';
+      const angle = (isMarinaTitle ? 0.36 : 2.38) + orbitDrift;
+      const dist = camCfg.garageDist * (isMarinaTitle ? 0.96 : 1.02);
+      const hOff = isLowCar ? 0.92 : isMarinaTitle ? 1.38 : 1.24;
+      _desiredCamPos.set(
+        this.state.x + Math.sin(angle) * dist,
+        this.state.y + hOff - this.titlePointerY * 0.28,
+        this.state.z + Math.cos(angle) * dist
+      );
+      const lookLeftShift = isMarinaTitle ? -0.45 : -1.35;
+      _desiredLookAt.set(
+        this.state.x + lookLeftShift,
+        this.state.y + (isLowCar ? 0.22 : isMarinaTitle ? 0.58 : 0.36),
+        this.state.z + (isMarinaTitle ? -4.5 : 0.55)
+      );
       this.camera.up.copy(_worldUpVec);
     } else if (this.cameraMode === 'cockpit') {
       // 4. First-Person Cockpit Camera (driver's eye framing steering wheel, gloved hands, digital dash, hood & road)
@@ -2742,7 +2852,7 @@ export class OffroadGameEngine {
       targetFov = 56 + Math.min(14, this.state.speedKmh * 0.095) + (this.state.boostActive ? 4.8 : 0);
     }
 
-    if (rigidAttach) {
+    if (rigidAttach || snap) {
       this.camera.position.copy(_desiredCamPos);
       _currentLookAt.copy(_desiredLookAt);
     } else {
@@ -2765,7 +2875,10 @@ export class OffroadGameEngine {
     this.camera.lookAt(_currentLookAt);
 
     let projDirty = false;
-    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+    if (snap && Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov = targetFov;
+      projDirty = true;
+    } else if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-6 * dt));
       projDirty = true;
     }
@@ -2861,7 +2974,7 @@ export class OffroadGameEngine {
         ? Math.min(totalLaps, Math.floor(this.playerGateIndex / gates.length) + 1)
         : 1;
     const trackLengthKm =
-      this.playgroundId === 'desert_oasis'
+      this.gameMode === 'race'
         ? this.activeLevel.trackLengthKm
         : computeTrackLengthKm(gates, totalLaps);
     const wipersActive =

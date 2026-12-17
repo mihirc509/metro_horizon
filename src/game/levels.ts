@@ -1,9 +1,11 @@
-import type {
-  AiDifficulty,
-  LevelId,
-  TireCompoundId,
-  VehicleId,
-  WeatherMode,
+import {
+  PLAYGROUND_ORDER,
+  type AiDifficulty,
+  type LevelId,
+  type PlaygroundId,
+  type TireCompoundId,
+  type VehicleId,
+  type WeatherMode,
 } from './types';
 
 export interface LevelGate {
@@ -12,12 +14,13 @@ export interface LevelGate {
   x: number;
   z: number;
   radius: number;
-  /** True when aligned to one of the 8 permanent steel pylon archways */
+  /** True when aligned to one of the permanent steel pylon archways */
   isArchway?: boolean;
 }
 
 export interface LevelDefinition {
   id: LevelId;
+  playgroundId: PlaygroundId;
   number: number;
   name: string;
   region: string;
@@ -56,9 +59,1129 @@ export function computeTrackLengthKm(gates: readonly LevelGate[], laps: number):
   return Number((meters / 1000).toFixed(1));
 }
 
-const RAW_LEVEL_SPECS: Omit<LevelDefinition, 'trackLengthKm'>[] = [
+type RawStageSpec = Omit<LevelDefinition, 'trackLengthKm'>;
+
+// ============================================================================
+// WORLD 1: MARINA CREST CITY (7 Stages)
+// Unobstructed avenue/street corridors: N-S x in {-96, 0, 96}, E-W z in {-180, -90, 0, 90, 160}
+// ============================================================================
+const METRO_CITY_SPECS: RawStageSpec[] = [
+  {
+    id: 'mc_1_bayfront_sprint',
+    playgroundId: 'metro_city',
+    number: 1,
+    name: 'Bayfront Palm Sprint',
+    region: 'Marina Crest East & Midtown',
+    description: 'Clean downtown coastal loop along Bayfront Palm Walk and Midtown Blvd.',
+    terrainSummary: 'Coastal Asphalt',
+    laps: 1,
+    winRewardCredits: 4200,
+    lossConsolationCredits: 1200,
+    gateRewardCredits: 130,
+    weather: 'desert_sunset',
+    aiDifficulty: 'casual',
+    aiVehicleId: 'land_cruiser',
+    recommendedEngineStage: 1,
+    recommendedSuspensionStage: 1,
+    recommendedTire: 'all_terrain',
+    spawnX: 96,
+    spawnZ: 24,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Bayfront Palm Walk', x: 96, z: -45, radius: 11.5 },
+      { id: 1, name: 'Yacht Harbor Corner', x: 96, z: -180, radius: 12.0 },
+      { id: 2, name: 'Skyline Plaza North', x: 0, z: -180, radius: 12.0 },
+      { id: 3, name: 'Crest West Corner', x: -96, z: -180, radius: 12.0 },
+      { id: 4, name: 'West Palm Straight', x: -96, z: 0, radius: 11.5 },
+      { id: 5, name: 'Central Avenue Dash', x: 0, z: 0, radius: 11.5 },
+      { id: 6, name: 'Midtown Harbor Turn', x: 0, z: 90, radius: 11.5 },
+      { id: 7, name: 'Harbor Way Crossing', x: 96, z: 90, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'mc_2_harbor_circuit',
+    playgroundId: 'metro_city',
+    number: 2,
+    name: 'Marina Yacht Circuit',
+    region: 'Bayfront & Palm Oasis Blocks',
+    description: 'Sweep past moored yachts and curve west across Downtown Cross and Harbor Way.',
+    terrainSummary: 'Wide Urban Streets',
+    laps: 1,
+    winRewardCredits: 5200,
+    lossConsolationCredits: 1500,
+    gateRewardCredits: 150,
+    weather: 'clear_sun',
+    aiDifficulty: 'casual',
+    aiVehicleId: 'maruti_swift',
+    recommendedEngineStage: 1,
+    recommendedSuspensionStage: 1,
+    recommendedTire: 'all_terrain',
+    spawnX: 96,
+    spawnZ: 45,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Harbor Mile Marker', x: 96, z: -30, radius: 11.5 },
+      { id: 1, name: 'Marina Tower Bend', x: 96, z: -140, radius: 12.0 },
+      { id: 2, name: 'North Skyline Gate', x: 96, z: -180, radius: 12.0 },
+      { id: 3, name: 'Skyline Central', x: 0, z: -180, radius: 12.0 },
+      { id: 4, name: 'Foothills North', x: -96, z: -180, radius: 12.0 },
+      { id: 5, name: 'Palm Plaza West', x: -96, z: -90, radius: 12.0 },
+      { id: 6, name: 'West Boulevard', x: -96, z: 90, radius: 12.0 },
+      { id: 7, name: 'South Marina Turn', x: 0, z: 90, radius: 11.5 },
+    ],
+  },
+  {
+    id: 'mc_3_skyline_boulevard',
+    playgroundId: 'metro_city',
+    number: 3,
+    name: 'Skyline Boulevard',
+    region: 'Central Supertall Corridor',
+    description: 'Flat-out avenue runs down the center spine with sharp 90-degree district turns.',
+    terrainSummary: 'Express Urban Tarmac',
+    laps: 1,
+    winRewardCredits: 6400,
+    lossConsolationCredits: 1800,
+    gateRewardCredits: 170,
+    weather: 'desert_sunset',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'scorpio_n',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 1,
+    recommendedTire: 'all_terrain',
+    spawnX: 0,
+    spawnZ: 120,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Southern Concourse', x: 0, z: 45, radius: 11.5 },
+      { id: 1, name: 'Plaza Blvd Apex', x: 0, z: -45, radius: 11.5 },
+      { id: 2, name: 'Skyline North', x: 0, z: -180, radius: 12.0 },
+      { id: 3, name: 'West Escarpment', x: -96, z: -180, radius: 12.0 },
+      { id: 4, name: 'Crest Foothills Ave', x: -96, z: 0, radius: 12.0 },
+      { id: 5, name: 'Marina Loop West', x: -96, z: 160, radius: 12.0 },
+      { id: 6, name: 'Marina Loop East', x: 96, z: 160, radius: 12.0 },
+      { id: 7, name: 'East Harbor Join', x: 96, z: 0, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'mc_4_oasis_plaza_drift',
+    playgroundId: 'metro_city',
+    number: 4,
+    name: 'Palm Plaza Chicane',
+    region: 'Midtown Technical Grid',
+    description: 'Rapid back-to-back downtown intersections demanding crisp braking and apex speed.',
+    terrainSummary: 'Technical Street Grid',
+    laps: 2,
+    winRewardCredits: 7600,
+    lossConsolationCredits: 2100,
+    gateRewardCredits: 190,
+    weather: 'clear_sun',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'toyota_fortuner',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'all_terrain',
+    spawnX: -96,
+    spawnZ: 110,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Foothills Gate', x: -96, z: 0, radius: 11.5 },
+      { id: 1, name: 'Downtown Cross W', x: -96, z: -90, radius: 12.0 },
+      { id: 2, name: 'Central Park Corner', x: 0, z: -90, radius: 11.5 },
+      { id: 3, name: 'Tower Crossing', x: 0, z: 0, radius: 11.5 },
+      { id: 4, name: 'Harbor Plaza E', x: 96, z: 0, radius: 12.0 },
+      { id: 5, name: 'Yacht Strip South', x: 96, z: 90, radius: 12.0 },
+      { id: 6, name: 'Midtown Harbor', x: 0, z: 90, radius: 11.5 },
+      { id: 7, name: 'West Palm Turn', x: -96, z: 90, radius: 11.5 },
+    ],
+  },
+  {
+    id: 'mc_5_midnight_downtown',
+    playgroundId: 'metro_city',
+    number: 5,
+    name: 'Midnight Neon Run',
+    region: 'Illuminated Skyline & Bayfront',
+    description: 'Nighttime street blast beneath glowing supertall spires and reflection-lit avenues.',
+    terrainSummary: 'Night Asphalt Sprint',
+    laps: 1,
+    winRewardCredits: 9000,
+    lossConsolationCredits: 2500,
+    gateRewardCredits: 210,
+    weather: 'arabian_night',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'nissan_patrol',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'all_terrain',
+    spawnX: 96,
+    spawnZ: 125,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Marina South Beacon', x: 96, z: 45, radius: 11.5 },
+      { id: 1, name: 'Bayfront Neon Arch', x: 96, z: -90, radius: 12.0 },
+      { id: 2, name: 'Skyline Spire Corner', x: 96, z: -180, radius: 12.0 },
+      { id: 3, name: 'Northwest Quarter', x: -96, z: -180, radius: 12.0 },
+      { id: 4, name: 'Crest Overlook', x: -96, z: 90, radius: 12.0 },
+      { id: 5, name: 'Marina Loop Turn', x: -96, z: 160, radius: 12.0 },
+      { id: 6, name: 'Grand Finale Blvd', x: 0, z: 160, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'mc_6_monsoon_embankment',
+    playgroundId: 'metro_city',
+    number: 6,
+    name: 'Monsoon Harbor Loop',
+    region: 'Rain-Slicked Seawall & Midtown',
+    description: 'Handle reduced wet tarmac grip through heavy coastal squalls along Marina Bay.',
+    terrainSummary: 'Wet Urban Tarmac',
+    laps: 1,
+    winRewardCredits: 10800,
+    lossConsolationCredits: 2900,
+    gateRewardCredits: 230,
+    weather: 'monsoon_rain',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'bentley_continental',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 145,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Rainy Avenue Start', x: 0, z: 90, radius: 11.5 },
+      { id: 1, name: 'Downtown Straight', x: 0, z: -90, radius: 11.5 },
+      { id: 2, name: 'Bayfront North', x: 96, z: -90, radius: 12.0 },
+      { id: 3, name: 'Harbor Pier Apex', x: 96, z: -180, radius: 12.0 },
+      { id: 4, name: 'Skyline Rain Chicane', x: -96, z: -180, radius: 12.0 },
+      { id: 5, name: 'West Plaza Entry', x: -96, z: 0, radius: 12.0 },
+      { id: 6, name: 'South Harbor Run', x: 96, z: 0, radius: 12.0 },
+      { id: 7, name: 'Coastal Loop Finish', x: 96, z: 160, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'mc_7_marina_championship',
+    playgroundId: 'metro_city',
+    number: 7,
+    name: 'Marina Crest Grand Prix',
+    region: 'Full Coastal City Perimeter',
+    description: '2-lap city championship across every grand boulevard. Podium unlocks Pure Highway.',
+    terrainSummary: '2-Lap City Finale',
+    laps: 2,
+    winRewardCredits: 14000,
+    lossConsolationCredits: 3600,
+    gateRewardCredits: 250,
+    weather: 'desert_sunset',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'bugatti_chiron',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'all_terrain',
+    spawnX: 96,
+    spawnZ: 24,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Bayfront Palm Walk', x: 96, z: -45, radius: 11.5 },
+      { id: 1, name: 'Yacht Harbor Corner', x: 96, z: -180, radius: 12.0 },
+      { id: 2, name: 'Skyline Plaza North', x: -96, z: -180, radius: 12.0 },
+      { id: 3, name: 'Foothills Straight', x: -96, z: 0, radius: 12.0 },
+      { id: 4, name: 'South Marina Bend', x: -96, z: 160, radius: 12.0 },
+      { id: 5, name: 'Coastal Boulevard', x: 96, z: 160, radius: 12.0 },
+      { id: 6, name: 'Harbor Bridge Finish', x: 96, z: 90, radius: 12.0 },
+    ],
+  },
+];
+
+// ============================================================================
+// WORLD 2: PURE HIGHWAY (7 Stages)
+// Expressway spine (x=0, z=200..-195) & outer banked ring
+// ============================================================================
+const PURE_HIGHWAY_SPECS: RawStageSpec[] = [
+  {
+    id: 'ph_1_expressway_run',
+    playgroundId: 'pure_highway',
+    number: 1,
+    name: 'Expressway Warmup',
+    region: '4-Lane Spine & East Ring',
+    description: 'Stretch throttle on the central expressway spine before sweeping the eastern bend.',
+    terrainSummary: 'Fast Banked Tarmac',
+    laps: 1,
+    winRewardCredits: 6200,
+    lossConsolationCredits: 1700,
+    gateRewardCredits: 160,
+    weather: 'clear_sun',
+    aiDifficulty: 'casual',
+    aiVehicleId: 'scorpio_n',
+    recommendedEngineStage: 1,
+    recommendedSuspensionStage: 1,
+    recommendedTire: 'all_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Expressway Straight', x: 0, z: -68, radius: 12.0 },
+      { id: 1, name: 'North Interchange', x: 0, z: -195, radius: 12.5 },
+      { id: 2, name: 'Northeast Banked Curve', x: 92, z: -182, radius: 12.5 },
+      { id: 3, name: 'Outer East Sweeper', x: 188, z: -10, radius: 13.0 },
+      { id: 4, name: 'Southeast Highway', x: 88, z: 182, radius: 12.5 },
+      { id: 5, name: 'South Spine Return', x: 0, z: 95, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'ph_2_east_ring_sprint',
+    playgroundId: 'pure_highway',
+    number: 2,
+    name: 'East Banked Ring',
+    region: 'Outer Express Perimeter',
+    description: 'Full outer perimeter dash hugging both eastern and southern high-speed lanes.',
+    terrainSummary: 'Sweeping Asphalt Curves',
+    laps: 1,
+    winRewardCredits: 7600,
+    lossConsolationCredits: 2100,
+    gateRewardCredits: 180,
+    weather: 'clear_sun',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'toyota_fortuner',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 1,
+    recommendedTire: 'all_terrain',
+    spawnX: 0,
+    spawnZ: 140,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Spine Entry', x: 0, z: 40, radius: 12.0 },
+      { id: 1, name: 'Center Speed Trap', x: 0, z: -90, radius: 12.0 },
+      { id: 2, name: 'North Overpass', x: 0, z: -195, radius: 12.5 },
+      { id: 3, name: 'East Apex 1', x: 165, z: -122, radius: 12.5 },
+      { id: 4, name: 'East Apex 2', x: 162, z: 112, radius: 12.5 },
+      { id: 5, name: 'South Loop Gate', x: 0, z: 200, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'ph_3_west_loop_challenge',
+    playgroundId: 'pure_highway',
+    number: 3,
+    name: 'West Loop Apex',
+    region: 'Western Banked Corridor',
+    description: 'Carve the fast western expressway loop with late apexes and heavy boost.',
+    terrainSummary: 'High-Speed Ring Road',
+    laps: 1,
+    winRewardCredits: 9200,
+    lossConsolationCredits: 2400,
+    gateRewardCredits: 200,
+    weather: 'desert_sunset',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'nissan_patrol',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'all_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'North Spine', x: 0, z: -90, radius: 12.0 },
+      { id: 1, name: 'Northwest Curve', x: -88, z: -182, radius: 12.5 },
+      { id: 2, name: 'West Banked Straight', x: -162, z: -122, radius: 12.5 },
+      { id: 3, name: 'Outer West Apex', x: -188, z: -10, radius: 13.0 },
+      { id: 4, name: 'Southwest Sweep', x: -165, z: 112, radius: 12.5 },
+      { id: 5, name: 'South Loop Corner', x: -92, z: 182, radius: 12.5 },
+      { id: 6, name: 'Spine Rejoin', x: 0, z: 95, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'ph_4_twilight_oval',
+    playgroundId: 'pure_highway',
+    number: 4,
+    name: 'Sunset Oval Dash',
+    region: 'Full 360° Ring Expressway',
+    description: 'Golden-hour grand circuit circling the entire outer highway perimeter.',
+    terrainSummary: '360° Banked Oval',
+    laps: 1,
+    winRewardCredits: 11000,
+    lossConsolationCredits: 2900,
+    gateRewardCredits: 220,
+    weather: 'desert_sunset',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'bentley_continental',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'all_terrain',
+    spawnX: 0,
+    spawnZ: -175,
+    spawnYaw: -1.3,
+    gates: [
+      { id: 0, name: 'Northeast Ramp', x: 92, z: -182, radius: 12.5 },
+      { id: 1, name: 'East Highway', x: 165, z: -122, radius: 12.5 },
+      { id: 2, name: 'East Boulevard', x: 162, z: 112, radius: 12.5 },
+      { id: 3, name: 'South Express', x: 0, z: 200, radius: 12.5 },
+      { id: 4, name: 'Southwest Bend', x: -92, z: 182, radius: 12.5 },
+      { id: 5, name: 'West Straight', x: -188, z: -10, radius: 13.0 },
+      { id: 6, name: 'North Return', x: -88, z: -182, radius: 12.5 },
+      { id: 7, name: 'North Finish', x: 0, z: -195, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'ph_5_sandstorm_freeway',
+    playgroundId: 'pure_highway',
+    number: 5,
+    name: 'Crosswind Expressway',
+    region: 'Shamal Dust Storm Corridor',
+    description: 'Maintain triple-digit velocity through crosswinds and swirling Shamal haze.',
+    terrainSummary: 'Low-Visibility Tarmac',
+    laps: 1,
+    winRewardCredits: 13000,
+    lossConsolationCredits: 3400,
+    gateRewardCredits: 240,
+    weather: 'shamal_sandstorm',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'bentley_continental',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'all_terrain',
+    spawnX: 0,
+    spawnZ: 185,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'South Express Launch', x: 0, z: 95, radius: 12.0 },
+      { id: 1, name: 'Midway Milepost', x: 0, z: -90, radius: 12.0 },
+      { id: 2, name: 'North Split', x: 0, z: -195, radius: 12.5 },
+      { id: 3, name: 'East Storm Bend', x: 188, z: -10, radius: 13.0 },
+      { id: 4, name: 'South Junction', x: 88, z: 182, radius: 12.5 },
+      { id: 5, name: 'West Storm Sweeper', x: -165, z: 112, radius: 12.5 },
+      { id: 6, name: 'West Crosswind Straight', x: -162, z: -122, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'ph_6_midnight_superhighway',
+    playgroundId: 'pure_highway',
+    number: 6,
+    name: 'Midnight Top Speed',
+    region: 'Starlit Lamp-Lit Ring',
+    description: 'Top-gear night battle across the entire figure-8 expressway network.',
+    terrainSummary: 'Night High-Speed Tarmac',
+    laps: 1,
+    winRewardCredits: 15500,
+    lossConsolationCredits: 4000,
+    gateRewardCredits: 270,
+    weather: 'arabian_night',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'bugatti_chiron',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'all_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Center Tunnel Light', x: 0, z: -90, radius: 12.0 },
+      { id: 1, name: 'North Tollway', x: 0, z: -195, radius: 12.5 },
+      { id: 2, name: 'Northeast Arc', x: 165, z: -122, radius: 12.5 },
+      { id: 3, name: 'Southeast Arc', x: 88, z: 182, radius: 12.5 },
+      { id: 4, name: 'West Return Curve', x: -165, z: 112, radius: 12.5 },
+      { id: 5, name: 'Northwest Express', x: -162, z: -122, radius: 12.5 },
+      { id: 6, name: 'Home Spine Sprint', x: 0, z: 95, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'ph_7_apex_expressway_gp',
+    playgroundId: 'pure_highway',
+    number: 7,
+    name: 'Expressway Championship',
+    region: '2-Lap Superhighway Tour',
+    description: 'Two full laps combining spine drafting and outer banked corners. Unlocks Mud & Hwy.',
+    terrainSummary: '2-Lap Endurance Tarmac',
+    laps: 2,
+    winRewardCredits: 20000,
+    lossConsolationCredits: 5000,
+    gateRewardCredits: 300,
+    weather: 'clear_sun',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'bugatti_chiron',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'all_terrain',
+    spawnX: 0,
+    spawnZ: 180,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'South Expressway', x: 0, z: 95, radius: 12.0 },
+      { id: 1, name: 'North Spine', x: 0, z: -90, radius: 12.0 },
+      { id: 2, name: 'East Sweeper', x: 165, z: -122, radius: 12.5 },
+      { id: 3, name: 'East Outer Straight', x: 188, z: -10, radius: 13.0 },
+      { id: 4, name: 'South Boulevard', x: 0, z: 200, radius: 12.5 },
+      { id: 5, name: 'West Banked Turn', x: -188, z: -10, radius: 13.0 },
+      { id: 6, name: 'Northwest Entry', x: -88, z: -182, radius: 12.5 },
+    ],
+  },
+];
+
+// ============================================================================
+// WORLD 3: MUD FLATS & HIGHWAY (7 Stages)
+// ============================================================================
+const MUD_HIGHWAY_SPECS: RawStageSpec[] = [
+  {
+    id: 'mh_1_tarmac_bog_sprint',
+    playgroundId: 'mud_highway',
+    number: 1,
+    name: 'Tarmac & Bog Intro',
+    region: 'Central Spine & East Mud Flats',
+    description: 'Race the elevated asphalt spine before plunging off-camber through soft boggy mud.',
+    terrainSummary: 'Asphalt & Mud Flats',
+    laps: 1,
+    winRewardCredits: 8200,
+    lossConsolationCredits: 2200,
+    gateRewardCredits: 190,
+    weather: 'monsoon_rain',
+    aiDifficulty: 'casual',
+    aiVehicleId: 'mahindra_thar',
+    recommendedEngineStage: 1,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Highway Sprint', x: 18, z: -58, radius: 11.5 },
+      { id: 1, name: 'North Bog Exit', x: 68, z: -135, radius: 12.0 },
+      { id: 2, name: 'Northeast Overpass', x: 135, z: -210, radius: 12.5 },
+      { id: 3, name: 'East Mud Channel', x: 86, z: 48, radius: 12.5 },
+      { id: 4, name: 'South Flooded Flat', x: -72, z: 132, radius: 12.5 },
+      { id: 5, name: 'Home Tarmac Entry', x: -24, z: 58, radius: 11.5 },
+    ],
+  },
+  {
+    id: 'mh_2_south_mire_circuit',
+    playgroundId: 'mud_highway',
+    number: 2,
+    name: 'South Mire Basin',
+    region: 'Western Mud Bowls',
+    description: 'Deep ruts across the western mire pools before returning onto the southern S-curve.',
+    terrainSummary: 'Deep Mud Pools',
+    laps: 1,
+    winRewardCredits: 9800,
+    lossConsolationCredits: 2600,
+    gateRewardCredits: 210,
+    weather: 'monsoon_rain',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'scorpio_s11',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'mud_terrain',
+    spawnX: -24,
+    spawnZ: 58,
+    spawnYaw: -0.5,
+    gates: [
+      { id: 0, name: 'Center Embankment', x: 0, z: 8, radius: 11.5 },
+      { id: 1, name: 'West Mud Crossing', x: -42, z: -110, radius: 12.5 },
+      { id: 2, name: 'Northwest Mire', x: -128, z: -92, radius: 12.5 },
+      { id: 3, name: 'Deep Mire Basin', x: -98, z: 22, radius: 12.5 },
+      { id: 4, name: 'Southwest Berm', x: -135, z: 210, radius: 12.5 },
+      { id: 5, name: 'South Highway Join', x: -72, z: 132, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'mh_3_flooded_flats',
+    playgroundId: 'mud_highway',
+    number: 3,
+    name: 'Flooded Flats Trail',
+    region: 'All-Basin Bog Expedition',
+    description: 'Test differential locks through flooded channels linking the north and east pits.',
+    terrainSummary: 'Slick Mud & Gravel Shoulders',
+    laps: 1,
+    winRewardCredits: 11500,
+    lossConsolationCredits: 3000,
+    gateRewardCredits: 230,
+    weather: 'monsoon_rain',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'nissan_patrol',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'mud_terrain',
+    spawnX: -72,
+    spawnZ: 132,
+    spawnYaw: -0.55,
+    gates: [
+      { id: 0, name: 'Lower Tarmac Ramp', x: -24, z: 58, radius: 12.0 },
+      { id: 1, name: 'North Asphalt Crest', x: 18, z: -58, radius: 12.0 },
+      { id: 2, name: 'North Marsh Rim', x: 12, z: -168, radius: 12.5 },
+      { id: 3, name: 'East Waterlogged Flats', x: 118, z: -76, radius: 12.5 },
+      { id: 4, name: 'Southeast Mud Bank', x: 72, z: 92, radius: 12.5 },
+      { id: 5, name: 'South Crossing', x: -18, z: 164, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'mh_4_highway_crossover',
+    playgroundId: 'mud_highway',
+    number: 4,
+    name: 'Mud S-Curve Crossover',
+    region: 'Dual Side Pit Crossing',
+    description: 'Crisscross the raised tarmac embankment from deep west bogs to east flood plains.',
+    terrainSummary: 'Mixed Bog & Pavement',
+    laps: 1,
+    winRewardCredits: 13500,
+    lossConsolationCredits: 3400,
+    gateRewardCredits: 250,
+    weather: 'mixed_playground',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'toyota_fortuner',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'West Mud Drop', x: -64, z: -48, radius: 12.5 },
+      { id: 1, name: 'North Bog Traverse', x: -28, z: -154, radius: 12.5 },
+      { id: 2, name: 'Spine North Point', x: 68, z: -135, radius: 12.0 },
+      { id: 3, name: 'East Mire Sweep', x: 146, z: -18, radius: 12.5 },
+      { id: 4, name: 'Southeast Mud Turn', x: 84, z: 118, radius: 12.5 },
+      { id: 5, name: 'South Tarmac Run', x: -46, z: 96, radius: 12.0 },
+      { id: 6, name: 'Home Tarmac Entry', x: 24, z: 34, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'mh_5_night_monsoon_raid',
+    playgroundId: 'mud_highway',
+    number: 5,
+    name: 'Midnight Monsoon Raid',
+    region: 'Floodlit Swamp Perimeter',
+    description: 'Headlight-lit midnight raid across slippery berms and dark mud basins.',
+    terrainSummary: 'Night Mud & Wet Tarmac',
+    laps: 1,
+    winRewardCredits: 16000,
+    lossConsolationCredits: 4100,
+    gateRewardCredits: 280,
+    weather: 'arabian_night',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'land_cruiser',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'North Spine Dash', x: 18, z: -58, radius: 12.0 },
+      { id: 1, name: 'Northeast Ramp', x: 125, z: -185, radius: 12.5 },
+      { id: 2, name: 'North Mud Bank', x: -16, z: -195, radius: 12.5 },
+      { id: 3, name: 'West Swamp Channel', x: -138, z: -42, radius: 12.5 },
+      { id: 4, name: 'South Mud Flats', x: -112, z: 168, radius: 12.5 },
+      { id: 5, name: 'East Basin Finish', x: 56, z: 140, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'mh_6_deep_swamp_trial',
+    playgroundId: 'mud_highway',
+    number: 6,
+    name: 'Deep Swamp Trial',
+    region: 'Outer Rim Mud Gauntlet',
+    description: 'Long technical off-road gauntlet minimizing pavement to reward 4L crawl setups.',
+    terrainSummary: 'Extreme Bog & Berm Climb',
+    laps: 1,
+    winRewardCredits: 19000,
+    lossConsolationCredits: 4800,
+    gateRewardCredits: 310,
+    weather: 'monsoon_rain',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'mahindra_thar',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'mud_terrain',
+    spawnX: -72,
+    spawnZ: 132,
+    spawnYaw: -0.4,
+    gates: [
+      { id: 0, name: 'West Mud Drop-In', x: -114, z: 42, radius: 12.5 },
+      { id: 1, name: 'Northwest Mud Bowl', x: -132, z: -102, radius: 12.5 },
+      { id: 2, name: 'North Storm Crossing', x: 14, z: -178, radius: 12.5 },
+      { id: 3, name: 'Northeast Spine', x: 135, z: -210, radius: 12.5 },
+      { id: 4, name: 'East Basin Bog', x: 158, z: 16, radius: 12.5 },
+      { id: 5, name: 'Southeast Swamp', x: 72, z: 92, radius: 12.5 },
+      { id: 6, name: 'South Berm Sprint', x: -135, z: 210, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'mh_7_mud_king_enduro',
+    playgroundId: 'mud_highway',
+    number: 7,
+    name: 'Mud Flats Championship',
+    region: '2-Lap Full Basin Enduro',
+    description: 'Conquer 2 relentless laps through floodwaters and S-curve asphalt. Unlocks Hill Climb.',
+    terrainSummary: '2-Lap Swamp Championship',
+    laps: 2,
+    winRewardCredits: 24000,
+    lossConsolationCredits: 6000,
+    gateRewardCredits: 340,
+    weather: 'monsoon_rain',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'nissan_patrol',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Highway Sprint', x: 18, z: -58, radius: 11.5 },
+      { id: 1, name: 'North Bog Exit', x: 68, z: -135, radius: 12.0 },
+      { id: 2, name: 'Northeast Overpass', x: 125, z: -185, radius: 12.5 },
+      { id: 3, name: 'West Mud Crossing', x: -42, z: -110, radius: 12.5 },
+      { id: 4, name: 'Deep Mire Basin', x: -98, z: 22, radius: 12.5 },
+      { id: 5, name: 'South Highway Join', x: -72, z: 132, radius: 12.0 },
+      { id: 6, name: 'East Flooded Flats', x: 72, z: 92, radius: 12.5 },
+      { id: 7, name: 'Home Tarmac Entry', x: 24, z: 34, radius: 11.5 },
+    ],
+  },
+];
+
+// ============================================================================
+// WORLD 4: MOUNTAIN TOP HILL CLIMB (7 Stages)
+// ============================================================================
+const MOUNTAIN_CLIMB_SPECS: RawStageSpec[] = [
+  {
+    id: 'hl_1_foothills_ascent',
+    playgroundId: 'mountain_climb',
+    number: 1,
+    name: 'Base Trailhead Climb',
+    region: 'Lower Granite Switchbacks',
+    description: 'Attack the opening switchbacks up the granite ridge and descend cleanly to camp.',
+    terrainSummary: 'Mountain Gravel & Shale',
+    laps: 2,
+    winRewardCredits: 10500,
+    lossConsolationCredits: 2800,
+    gateRewardCredits: 220,
+    weather: 'desert_sunset',
+    aiDifficulty: 'casual',
+    aiVehicleId: 'mahindra_thar',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'rock_crawler',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Base Trailhead', x: -18, z: -32, radius: 12.0 },
+      { id: 1, name: 'Lower Switchback', x: 44, z: -68, radius: 12.0 },
+      { id: 2, name: 'Granite Hairpin', x: -58, z: -108, radius: 12.5 },
+      { id: 3, name: 'Mid-Ridge Turn', x: 66, z: -142, radius: 12.5 },
+      { id: 4, name: 'East Gravel Run', x: 92, z: -48, radius: 12.5 },
+      { id: 5, name: 'Foothills Return', x: 28, z: 22, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'hl_2_granite_switchbacks',
+    playgroundId: 'mountain_climb',
+    number: 2,
+    name: 'Granite Switchbacks',
+    region: 'Mid-Mountain Hairpin Zone',
+    description: 'Link tighter switchback corners higher onto the highland granite shelf.',
+    terrainSummary: 'Steep Gravel & Loose Rock',
+    laps: 2,
+    winRewardCredits: 12500,
+    lossConsolationCredits: 3200,
+    gateRewardCredits: 240,
+    weather: 'clear_sun',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'scorpio_s11',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'rock_crawler',
+    spawnX: 0,
+    spawnZ: 28,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Trailhead Gate', x: 0, z: 8, radius: 11.5 },
+      { id: 1, name: 'Switchback 1', x: -18, z: -32, radius: 12.0 },
+      { id: 2, name: 'Switchback 2', x: 44, z: -68, radius: 12.0 },
+      { id: 3, name: 'Granite Hairpin', x: -58, z: -108, radius: 12.5 },
+      { id: 4, name: 'Highland Shelf', x: -72, z: -172, radius: 12.5 },
+      { id: 5, name: 'West Ridge Loop', x: -92, z: -42, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'hl_3_ridge_traverse',
+    playgroundId: 'mountain_climb',
+    number: 3,
+    name: 'High Ridge Traverse',
+    region: 'North Highland Saddle',
+    description: 'Climb the core spine then traverse east-to-west across rugged alpine ridges.',
+    terrainSummary: 'Granite Slab & Gravel',
+    laps: 2,
+    winRewardCredits: 14500,
+    lossConsolationCredits: 3800,
+    gateRewardCredits: 260,
+    weather: 'desert_sunset',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'nissan_patrol',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'rock_crawler',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Canyon Climb', x: -18, z: -32, radius: 12.0 },
+      { id: 1, name: 'Mid-Ridge Ascent', x: 66, z: -142, radius: 12.5 },
+      { id: 2, name: 'Upper Alpine Pass', x: 36, z: -206, radius: 12.5 },
+      { id: 3, name: 'Final Summit Ridge', x: -26, z: -196, radius: 12.5 },
+      { id: 4, name: 'Highland Shelf', x: -72, z: -172, radius: 12.5 },
+      { id: 5, name: 'West Slope Descent', x: -64, z: 18, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'hl_4_sunset_summit_run',
+    playgroundId: 'mountain_climb',
+    number: 4,
+    name: 'Crimson Summit Run',
+    region: '49m Peak Ascent Route',
+    description: 'All-out climb to the 49m granite summit beacon against fierce dusk shadow drops.',
+    terrainSummary: 'Steep Mountain Ascent',
+    laps: 1,
+    winRewardCredits: 17000,
+    lossConsolationCredits: 4300,
+    gateRewardCredits: 290,
+    weather: 'desert_sunset',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'toyota_fortuner',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'rock_crawler',
+    spawnX: 0,
+    spawnZ: 40,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Base Trailhead', x: -18, z: -32, radius: 12.0 },
+      { id: 1, name: 'Lower Switchback', x: 44, z: -68, radius: 12.0 },
+      { id: 2, name: 'Granite Hairpin', x: -58, z: -108, radius: 12.0 },
+      { id: 3, name: 'Mid-Ridge Ascent', x: 66, z: -142, radius: 12.0 },
+      { id: 4, name: 'Highland Shelf', x: -72, z: -172, radius: 12.5 },
+      { id: 5, name: 'Upper Alpine Pass', x: 36, z: -206, radius: 12.5 },
+      { id: 6, name: 'Peak 49m Beacon', x: 0, z: -162, radius: 13.0 },
+    ],
+  },
+  {
+    id: 'hl_5_storm_hairpins',
+    playgroundId: 'mountain_climb',
+    number: 5,
+    name: 'Monsoon Rock Hairpins',
+    region: 'Slick Granite Mountain Face',
+    description: 'Wet rain turns mountain rock slippery—balance throttle modulation on every hairpin.',
+    terrainSummary: 'Wet Rock & Shale',
+    laps: 2,
+    winRewardCredits: 20000,
+    lossConsolationCredits: 5100,
+    gateRewardCredits: 320,
+    weather: 'monsoon_rain',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'land_cruiser',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'rock_crawler',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Rainy Ascent', x: -18, z: -32, radius: 12.0 },
+      { id: 1, name: 'East Hairpin', x: 44, z: -68, radius: 12.0 },
+      { id: 2, name: 'Storm Switchback', x: -58, z: -108, radius: 12.0 },
+      { id: 3, name: 'Upper Pass', x: 36, z: -206, radius: 12.5 },
+      { id: 4, name: 'Summit Crest', x: -26, z: -196, radius: 12.5 },
+      { id: 5, name: 'Peak Beacon', x: 0, z: -162, radius: 13.0 },
+      { id: 6, name: 'South Ridge Exit', x: 54, z: 24, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'hl_6_starlight_beacon',
+    playgroundId: 'mountain_climb',
+    number: 6,
+    name: 'Starlight Summit Run',
+    region: 'Midnight Switchbacks & Peak',
+    description: 'Navigate narrow switchbacks by high-beam headlights all the way to Peak 49m.',
+    terrainSummary: 'Night Alpine Climb',
+    laps: 1,
+    winRewardCredits: 23500,
+    lossConsolationCredits: 6000,
+    gateRewardCredits: 350,
+    weather: 'arabian_night',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'bentley_continental',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'rock_crawler',
+    spawnX: 0,
+    spawnZ: 34,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Base Trailhead', x: -18, z: -32, radius: 12.0 },
+      { id: 1, name: 'Night Hairpin', x: -58, z: -108, radius: 12.0 },
+      { id: 2, name: 'Ridge Approach', x: 66, z: -142, radius: 12.0 },
+      { id: 3, name: 'Shelf Corner', x: -72, z: -172, radius: 12.5 },
+      { id: 4, name: 'North Summit Sweep', x: 36, z: -206, radius: 12.5 },
+      { id: 5, name: 'Starlight Beacon', x: 0, z: -162, radius: 13.0 },
+      { id: 6, name: 'Valley Return', x: -38, z: 54, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'hl_7_alpine_king_gp',
+    playgroundId: 'mountain_climb',
+    number: 7,
+    name: 'Peak 49m Championship',
+    region: '2-Lap Extreme Hill Climb',
+    description: 'Double ascent championship up every switchback to the summit. Unlocks Ice Peak.',
+    terrainSummary: '2-Lap Rock Championship',
+    laps: 2,
+    winRewardCredits: 28000,
+    lossConsolationCredits: 7200,
+    gateRewardCredits: 380,
+    weather: 'clear_sun',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'bugatti_chiron',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'rock_crawler',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Base Trailhead', x: -18, z: -32, radius: 11.5 },
+      { id: 1, name: 'Lower Switchback', x: 44, z: -68, radius: 12.0 },
+      { id: 2, name: 'Granite Hairpin', x: -58, z: -108, radius: 12.0 },
+      { id: 3, name: 'Mid-Ridge Ascent', x: 66, z: -142, radius: 12.0 },
+      { id: 4, name: 'Highland Shelf', x: -72, z: -172, radius: 12.5 },
+      { id: 5, name: 'Upper Alpine Pass', x: 36, z: -206, radius: 12.5 },
+      { id: 6, name: 'Final Summit Ridge', x: -26, z: -196, radius: 12.5 },
+      { id: 7, name: 'Peak 49m Beacon', x: 0, z: -162, radius: 13.0 },
+    ],
+  },
+];
+
+// ============================================================================
+// WORLD 5: GLACIER & ICE MOUNTAIN (7 Stages)
+// ============================================================================
+const ICE_MOUNTAIN_SPECS: RawStageSpec[] = [
+  {
+    id: 'im_1_snowbound_pass',
+    playgroundId: 'ice_mountain',
+    number: 1,
+    name: 'Snowbound Gate Run',
+    region: 'Alpine Camp & Glacier Rim',
+    description: 'Grip snowbound forest tracks onto the crisp sheet of Glacier Lake.',
+    terrainSummary: 'Packed Snow & Light Ice',
+    laps: 2,
+    winRewardCredits: 13500,
+    lossConsolationCredits: 3500,
+    gateRewardCredits: 250,
+    weather: 'mixed_playground',
+    aiDifficulty: 'casual',
+    aiVehicleId: 'scorpio_n',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Snowbound Gate', x: -14, z: -46, radius: 12.0 },
+      { id: 1, name: 'North Glacier Entry', x: 22, z: -92, radius: 12.0 },
+      { id: 2, name: 'Mirror Ice Sheet', x: 78, z: -82, radius: 12.5 },
+      { id: 3, name: 'East Glacier Apex', x: 104, z: -22, radius: 12.5 },
+      { id: 4, name: 'Frozen Shore', x: 54, z: 18, radius: 12.0 },
+      { id: 5, name: 'Base Camp Return', x: 6, z: 32, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'im_2_glacier_lake_loop',
+    playgroundId: 'ice_mountain',
+    number: 2,
+    name: 'Frozen Glacier Basin',
+    region: 'Central Ice Sheet',
+    description: 'Control wide-angle four-wheel drifts across the glass-smooth frozen glacier.',
+    terrainSummary: 'Glacier Sheet Ice',
+    laps: 2,
+    winRewardCredits: 16000,
+    lossConsolationCredits: 4100,
+    gateRewardCredits: 270,
+    weather: 'clear_sun',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'toyota_fortuner',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 2,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 42,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Camp Exit', x: -14, z: -46, radius: 12.0 },
+      { id: 1, name: 'Glacier North Rim', x: 48, z: -98, radius: 12.5 },
+      { id: 2, name: 'Mirror Center', x: 86, z: -56, radius: 12.5 },
+      { id: 3, name: 'East Ice Bank', x: 112, z: -12, radius: 12.5 },
+      { id: 4, name: 'South Ice Exit', x: 54, z: 18, radius: 12.0 },
+      { id: 5, name: 'Powder Bowl Run', x: -44, z: 62, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'im_3_mirror_ice_sprint',
+    playgroundId: 'ice_mountain',
+    number: 3,
+    name: 'Mirror Ice Drift',
+    region: 'Outer Pine & Ice Circuit',
+    description: 'Transition rapidly from deep alpine powder snow onto ultra-slick glacier ice.',
+    terrainSummary: 'Snowdrift & Slick Ice',
+    laps: 2,
+    winRewardCredits: 18500,
+    lossConsolationCredits: 4800,
+    gateRewardCredits: 300,
+    weather: 'mixed_playground',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'nissan_patrol',
+    recommendedEngineStage: 2,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Snowbound Gate', x: -14, z: -46, radius: 12.0 },
+      { id: 1, name: 'North Glacier Entry', x: 22, z: -92, radius: 12.0 },
+      { id: 2, name: 'Mirror Ice Sheet', x: 78, z: -82, radius: 12.5 },
+      { id: 3, name: 'East Glacier Apex', x: 104, z: -22, radius: 12.5 },
+      { id: 4, name: 'Frozen Shore', x: 54, z: 18, radius: 12.0 },
+      { id: 5, name: 'Powder Bowl Run', x: -44, z: 62, radius: 12.5 },
+      { id: 6, name: 'West Pine Ridge', x: -92, z: -16, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'im_4_alpine_pine_trail',
+    playgroundId: 'ice_mountain',
+    number: 4,
+    name: 'West Pine Ridge',
+    region: 'Western Snowslopes',
+    description: 'Carve snowy elevation climbs along the pine ridge before diving back to the lake.',
+    terrainSummary: 'Deep Alpine Snow',
+    laps: 2,
+    winRewardCredits: 21500,
+    lossConsolationCredits: 5500,
+    gateRewardCredits: 320,
+    weather: 'desert_sunset',
+    aiDifficulty: 'pro',
+    aiVehicleId: 'mahindra_thar',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'mud_terrain',
+    spawnX: -36,
+    spawnZ: 28,
+    spawnYaw: 0.4,
+    gates: [
+      { id: 0, name: 'West Pine Ridge', x: -92, z: -16, radius: 12.5 },
+      { id: 1, name: 'Northwest Snow Slope', x: -72, z: -88, radius: 12.5 },
+      { id: 2, name: 'North Glacier Entry', x: 22, z: -92, radius: 12.0 },
+      { id: 3, name: 'East Glacier Apex', x: 104, z: -22, radius: 12.5 },
+      { id: 4, name: 'South Shore Curve', x: 34, z: 48, radius: 12.5 },
+      { id: 5, name: 'Powder Bowl Run', x: -44, z: 62, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'im_5_blizzard_crossing',
+    playgroundId: 'ice_mountain',
+    number: 5,
+    name: 'Alpine Squall Pass',
+    region: 'Storm-Swept Glacier Basin',
+    description: 'Heavy mountain rain and sleet demand steady throttle across the northern pass.',
+    terrainSummary: 'Sleet, Snow & Ice',
+    laps: 2,
+    winRewardCredits: 25000,
+    lossConsolationCredits: 6400,
+    gateRewardCredits: 350,
+    weather: 'monsoon_rain',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'bentley_continental',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Storm Trailhead', x: -14, z: -46, radius: 12.0 },
+      { id: 1, name: 'North Basin Rim', x: 22, z: -92, radius: 12.0 },
+      { id: 2, name: 'Glacier Crossing', x: 92, z: -64, radius: 12.5 },
+      { id: 3, name: 'East Ice Wall', x: 104, z: -22, radius: 12.5 },
+      { id: 4, name: 'Frozen Shore', x: 54, z: 18, radius: 12.0 },
+      { id: 5, name: 'South Snow Bank', x: -18, z: 76, radius: 12.5 },
+      { id: 6, name: 'West Pine Loop', x: -92, z: -16, radius: 12.5 },
+    ],
+  },
+  {
+    id: 'im_6_aurora_night_lap',
+    playgroundId: 'ice_mountain',
+    number: 6,
+    name: 'Aurora Glacier Night',
+    region: 'Moonlit Frozen Lake',
+    description: 'Slide under alpine starlight over glittering blue ice and frost-covered banks.',
+    terrainSummary: 'Night Ice & Powder',
+    laps: 2,
+    winRewardCredits: 29000,
+    lossConsolationCredits: 7400,
+    gateRewardCredits: 380,
+    weather: 'arabian_night',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'land_cruiser',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 48,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Moonlit Snow Gate', x: -14, z: -46, radius: 12.0 },
+      { id: 1, name: 'Starlight Ice Rim', x: 22, z: -92, radius: 12.0 },
+      { id: 2, name: 'Mirror Ice Sheet', x: 78, z: -82, radius: 12.5 },
+      { id: 3, name: 'East Glacier Apex', x: 104, z: -22, radius: 12.5 },
+      { id: 4, name: 'Frozen Shore', x: 54, z: 18, radius: 12.0 },
+      { id: 5, name: 'West Pine Ridge', x: -92, z: -16, radius: 12.5 },
+      { id: 6, name: 'Base Camp Approach', x: -36, z: 28, radius: 12.0 },
+    ],
+  },
+  {
+    id: 'im_7_arctic_summit_gp',
+    playgroundId: 'ice_mountain',
+    number: 7,
+    name: 'Glacier Peak Championship',
+    region: '2-Lap Alpine Ice Tour',
+    description: 'Two laps linking pine ridges and mirror lake ice. Podium unlocks Dubai Dunes.',
+    terrainSummary: '2-Lap Ice Championship',
+    laps: 2,
+    winRewardCredits: 35000,
+    lossConsolationCredits: 8800,
+    gateRewardCredits: 420,
+    weather: 'mixed_playground',
+    aiDifficulty: 'dakar',
+    aiVehicleId: 'bugatti_chiron',
+    recommendedEngineStage: 3,
+    recommendedSuspensionStage: 3,
+    recommendedTire: 'mud_terrain',
+    spawnX: 0,
+    spawnZ: 8,
+    spawnYaw: 0,
+    gates: [
+      { id: 0, name: 'Snowbound Gate', x: -14, z: -46, radius: 12.0 },
+      { id: 1, name: 'North Glacier Entry', x: 22, z: -92, radius: 12.0 },
+      { id: 2, name: 'Mirror Ice Sheet', x: 78, z: -82, radius: 12.5 },
+      { id: 3, name: 'East Glacier Apex', x: 104, z: -22, radius: 12.5 },
+      { id: 4, name: 'Frozen Shore', x: 54, z: 18, radius: 12.0 },
+      { id: 5, name: 'Powder Bowl Run', x: -44, z: 62, radius: 12.5 },
+      { id: 6, name: 'West Pine Ridge', x: -92, z: -16, radius: 12.5 },
+      { id: 7, name: 'Base Camp Approach', x: -36, z: 28, radius: 12.0 },
+    ],
+  },
+];
+
+// ============================================================================
+// WORLD 6: DUBAI RED DUNES & OASIS (7 Original Stages)
+// ============================================================================
+const DESERT_OASIS_SPECS: RawStageSpec[] = [
   {
     id: 'l1_badayer_circuit',
+    playgroundId: 'desert_oasis',
     number: 1,
     name: 'Al Badayer Red Dunes',
     region: 'Central & Outer Dune Basin',
@@ -92,6 +1215,7 @@ const RAW_LEVEL_SPECS: Omit<LevelDefinition, 'trackLengthKm'>[] = [
   },
   {
     id: 'l2_highway_sprint',
+    playgroundId: 'desert_oasis',
     number: 2,
     name: 'Sheikh Zayed Highway Rally',
     region: 'East Asphalt & Solar Corridor',
@@ -123,6 +1247,7 @@ const RAW_LEVEL_SPECS: Omit<LevelDefinition, 'trackLengthKm'>[] = [
   },
   {
     id: 'l3_oasis_endurance',
+    playgroundId: 'desert_oasis',
     number: 3,
     name: 'Al Qudra Oasis Endurance',
     region: 'Monsoon Lagoons & Outer Flats',
@@ -154,6 +1279,7 @@ const RAW_LEVEL_SPECS: Omit<LevelDefinition, 'trackLengthKm'>[] = [
   },
   {
     id: 'l4_fossil_canyon',
+    playgroundId: 'desert_oasis',
     number: 4,
     name: 'Fossil Rock Canyon Raid',
     region: 'West Sandstone Gorge & Badlands',
@@ -185,6 +1311,7 @@ const RAW_LEVEL_SPECS: Omit<LevelDefinition, 'trackLengthKm'>[] = [
   },
   {
     id: 'l5_hajar_pass',
+    playgroundId: 'desert_oasis',
     number: 5,
     name: 'Hajar Mountain Pass',
     region: 'Southwest Alpine Foothills',
@@ -216,6 +1343,7 @@ const RAW_LEVEL_SPECS: Omit<LevelDefinition, 'trackLengthKm'>[] = [
   },
   {
     id: 'l6_jebel_climb',
+    playgroundId: 'desert_oasis',
     number: 6,
     name: 'Jebel Summit Extreme Climb',
     region: "Devil's Spine & 40m Summit Peak",
@@ -247,10 +1375,11 @@ const RAW_LEVEL_SPECS: Omit<LevelDefinition, 'trackLengthKm'>[] = [
   },
   {
     id: 'l7_dubai_championship',
+    playgroundId: 'desert_oasis',
     number: 7,
     name: 'Grand Dubai Marathon',
     region: 'Full Emirate Endurance Tour',
-    description: 'The ultimate 19+ km marathon across Highway, Big Red, Oasis, Canyon & Jebel Peak.',
+    description: 'The ultimate marathon across Highway, Big Red, Oasis, Canyon & Jebel Peak.',
     terrainSummary: 'All Biomes · Endurance Championship',
     laps: 1,
     winRewardCredits: 40000,
@@ -280,12 +1409,32 @@ const RAW_LEVEL_SPECS: Omit<LevelDefinition, 'trackLengthKm'>[] = [
   },
 ];
 
-export const LEVELS: LevelDefinition[] = RAW_LEVEL_SPECS.map((spec) => ({
-  ...spec,
-  trackLengthKm: computeTrackLengthKm(spec.gates, spec.laps),
-}));
+function finalizeStages(specs: RawStageSpec[]): LevelDefinition[] {
+  return specs.map((spec) => ({
+    ...spec,
+    trackLengthKm: computeTrackLengthKm(spec.gates, spec.laps),
+  }));
+}
 
-export const LEVEL_BY_ID: Record<LevelId, LevelDefinition> = LEVELS.reduce(
+export const STAGES_BY_WORLD: Record<PlaygroundId, LevelDefinition[]> = {
+  metro_city: finalizeStages(METRO_CITY_SPECS),
+  pure_highway: finalizeStages(PURE_HIGHWAY_SPECS),
+  mud_highway: finalizeStages(MUD_HIGHWAY_SPECS),
+  mountain_climb: finalizeStages(MOUNTAIN_CLIMB_SPECS),
+  ice_mountain: finalizeStages(ICE_MOUNTAIN_SPECS),
+  desert_oasis: finalizeStages(DESERT_OASIS_SPECS),
+};
+
+export const ALL_STAGES: LevelDefinition[] = PLAYGROUND_ORDER.flatMap(
+  (worldId) => STAGES_BY_WORLD[worldId]
+);
+
+/**
+ * Legacy Desert 7-level list preserved for backwards compatibility with existing unit checks.
+ */
+export const LEVELS: LevelDefinition[] = STAGES_BY_WORLD.desert_oasis;
+
+export const LEVEL_BY_ID: Record<LevelId, LevelDefinition> = ALL_STAGES.reduce(
   (acc, lvl) => {
     acc[lvl.id] = lvl;
     return acc;
@@ -293,26 +1442,38 @@ export const LEVEL_BY_ID: Record<LevelId, LevelDefinition> = LEVELS.reduce(
   {} as Record<LevelId, LevelDefinition>
 );
 
+export function getStagesForWorld(worldId: PlaygroundId): LevelDefinition[] {
+  return STAGES_BY_WORLD[worldId] ?? STAGES_BY_WORLD.metro_city;
+}
+
 export function getLevelById(id: LevelId): LevelDefinition {
-  return LEVEL_BY_ID[id] ?? LEVELS[0];
+  return LEVEL_BY_ID[id] ?? STAGES_BY_WORLD.metro_city[0];
 }
 
 export function getLevelIndex(id: LevelId): number {
-  const idx = LEVELS.findIndex((l) => l.id === id);
+  const lvl = getLevelById(id);
+  const worldStages = getStagesForWorld(lvl.playgroundId);
+  const idx = worldStages.findIndex((l) => l.id === id);
   return idx >= 0 ? idx : 0;
 }
 
 export function isLevelUnlocked(levelId: LevelId, completedLevels: readonly LevelId[]): boolean {
-  const idx = getLevelIndex(levelId);
+  const lvl = getLevelById(levelId);
+  const worldStages = getStagesForWorld(lvl.playgroundId);
+  const idx = worldStages.findIndex((l) => l.id === levelId);
   if (idx <= 0) return true;
-  const prevLevel = LEVELS[idx - 1];
+  const prevLevel = worldStages[idx - 1];
   return completedLevels.includes(prevLevel.id);
 }
 
-export function getHighestUnlockedLevelIndex(completedLevels: readonly LevelId[]): number {
+export function getHighestUnlockedLevelIndex(
+  completedLevels: readonly LevelId[],
+  worldId: PlaygroundId = 'desert_oasis'
+): number {
+  const worldStages = getStagesForWorld(worldId);
   let highest = 0;
-  for (let i = 1; i < LEVELS.length; i++) {
-    if (completedLevels.includes(LEVELS[i - 1].id)) {
+  for (let i = 1; i < worldStages.length; i++) {
+    if (completedLevels.includes(worldStages[i - 1].id)) {
       highest = i;
     } else {
       break;
@@ -321,10 +1482,53 @@ export function getHighestUnlockedLevelIndex(completedLevels: readonly LevelId[]
   return highest;
 }
 
+export function getHighestUnlockedStageForWorld(
+  worldId: PlaygroundId,
+  completedLevels: readonly LevelId[]
+): LevelDefinition {
+  const worldStages = getStagesForWorld(worldId);
+  const idx = getHighestUnlockedLevelIndex(completedLevels, worldId);
+  return worldStages[idx] ?? worldStages[0];
+}
+
+export function getCompletedCountForWorld(
+  worldId: PlaygroundId,
+  completedLevels: readonly LevelId[]
+): number {
+  const worldStages = getStagesForWorld(worldId);
+  return worldStages.filter((s) => completedLevels.includes(s.id)).length;
+}
+
+export function areAllWorldStagesCompleted(
+  worldId: PlaygroundId,
+  completedLevels: readonly LevelId[]
+): boolean {
+  const worldStages = getStagesForWorld(worldId);
+  return worldStages.length > 0 && worldStages.every((s) => completedLevels.includes(s.id));
+}
+
 export function getNextLevel(currentId: LevelId): LevelDefinition | null {
-  const idx = getLevelIndex(currentId);
-  if (idx + 1 < LEVELS.length) {
-    return LEVELS[idx + 1];
+  const lvl = getLevelById(currentId);
+  const worldStages = getStagesForWorld(lvl.playgroundId);
+  const idx = worldStages.findIndex((l) => l.id === currentId);
+  if (idx >= 0 && idx + 1 < worldStages.length) {
+    return worldStages[idx + 1];
+  }
+  return null;
+}
+
+export function getNextWorld(currentWorld: PlaygroundId): PlaygroundId | null {
+  const idx = PLAYGROUND_ORDER.indexOf(currentWorld);
+  if (idx >= 0 && idx + 1 < PLAYGROUND_ORDER.length) {
+    return PLAYGROUND_ORDER[idx + 1];
+  }
+  return null;
+}
+
+export function getPreviousWorld(currentWorld: PlaygroundId): PlaygroundId | null {
+  const idx = PLAYGROUND_ORDER.indexOf(currentWorld);
+  if (idx > 0) {
+    return PLAYGROUND_ORDER[idx - 1];
   }
   return null;
 }

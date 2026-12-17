@@ -1,26 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALL_STAGES,
   LEVELS,
+  STAGES_BY_WORLD,
+  areAllWorldStagesCompleted,
   computeTrackLengthKm,
   getHighestUnlockedLevelIndex,
   getLevelById,
   getNextLevel,
+  getNextWorld,
+  getStagesForWorld,
   isLevelUnlocked,
 } from './levels';
 import {
   FREE_STARTER_VEHICLE,
   INITIAL_CREDITS,
+  STARTER_WORLD,
   VEHICLE_PRICES,
+  WORLD_PRICES,
   computeRepairCost,
   createInitialOwnedUpgrades,
+  formatVehiclePrice,
   getEngineUpgradeRecommendation,
   hasOwnedUpgrade,
+  isGameplaySimulationActive,
+  isWorldUnlocked,
 } from './economy';
 import { createHealthyDamageState } from './damage';
 import { PHYSICS_FIXED_DT, createVehicleState, stepVehiclePhysics } from './physics';
-import { REPAIR_BAY } from './terrain';
-import { VEHICLE_ORDER, VEHICLE_SPECS, type InputState, type LevelId } from './types';
+import { PLAYABLE_RADIUS, REPAIR_BAY } from './terrain';
+import {
+  PLAYGROUND_ORDER,
+  VEHICLE_ORDER,
+  VEHICLE_SPECS,
+  type InputState,
+  type LevelId,
+} from './types';
 import {
   notifyCrazyGamesGameplayStart,
   notifyCrazyGamesGameplayStop,
@@ -197,3 +213,98 @@ test('paid engine upgrade recommendation: non-zero cost before purchase, 0 once 
   assert.equal(recAfter.alreadyInstalled, true);
   assert.equal(recAfter.cost, 0);
 });
+
+test('single-source vehicle price formatter preserves exact non-rounded amounts (Armada V8 = 2,200)', () => {
+  assert.equal(formatVehiclePrice(VEHICLE_PRICES.nissan_patrol), '2,200');
+  assert.equal(formatVehiclePrice(VEHICLE_PRICES.maruti_swift), '2,000');
+  assert.equal(formatVehiclePrice(VEHICLE_PRICES.bugatti_chiron), '75,000');
+  for (const id of VEHICLE_ORDER) {
+    assert.equal(formatVehiclePrice(VEHICLE_PRICES[id]), VEHICLE_PRICES[id].toLocaleString('en-US'));
+  }
+});
+
+test('attract mode and open menu drawers strictly pause gameplay simulation & credit payouts', () => {
+  assert.equal(isGameplaySimulationActive('title', false, false), false);
+  assert.equal(isGameplaySimulationActive('title', true, true), false);
+  assert.equal(isGameplaySimulationActive('playing', true, false), false);
+  assert.equal(isGameplaySimulationActive('playing', false, true), false);
+  assert.equal(isGameplaySimulationActive('paused', false, false), false);
+  assert.equal(isGameplaySimulationActive('gameover', false, false), false);
+  assert.equal(isGameplaySimulationActive('playing', false, false), true);
+});
+
+test('42 total stages across all 6 worlds (7 stages per world) with valid track geometry', () => {
+  assert.equal(PLAYGROUND_ORDER.length, 6);
+  assert.equal(ALL_STAGES.length, 42);
+
+  const uniqueIds = new Set(ALL_STAGES.map((s) => s.id));
+  assert.equal(uniqueIds.size, 42, 'All 42 stage IDs must be unique');
+
+  const routeSignatures = new Set<string>();
+  for (const worldId of PLAYGROUND_ORDER) {
+    const stages = getStagesForWorld(worldId);
+    assert.equal(stages.length, 7, `World ${worldId} must have 7 stages`);
+    assert.equal(STAGES_BY_WORLD[worldId].length, 7);
+
+    stages.forEach((stage, idx) => {
+      assert.equal(stage.playgroundId, worldId);
+      assert.equal(stage.number, idx + 1);
+      assert.ok(stage.trackLengthKm >= 0.8, `Stage ${stage.id} must be >= 0.8 km`);
+      assert.equal(
+        stage.trackLengthKm,
+        computeTrackLengthKm(stage.gates, stage.laps),
+        `Stage ${stage.id} trackLengthKm matches loop * laps`
+      );
+      assert.ok(stage.gates.length >= 6, `Stage ${stage.id} must have >= 6 gates`);
+      assert.ok(
+        Math.hypot(stage.spawnX, stage.spawnZ) < PLAYABLE_RADIUS - 15,
+        `Stage ${stage.id} spawn point inside playable boundary`
+      );
+      for (const g of stage.gates) {
+        assert.ok(
+          Math.hypot(g.x, g.z) < PLAYABLE_RADIUS - 10,
+          `Stage ${stage.id} gate "${g.name}" (${g.x},${g.z}) inside playable boundary`
+        );
+      }
+
+      const sig = `${worldId}:${stage.gates.map((g) => `${g.x},${g.z}`).join('|')}`;
+      assert.equal(routeSignatures.has(sig), false, `Stage ${stage.id} must have unique route`);
+      routeSignatures.add(sig);
+    });
+
+    assert.equal(isLevelUnlocked(stages[0].id, []), true);
+    assert.equal(isLevelUnlocked(stages[1].id, []), false);
+    assert.equal(getNextLevel(stages[6].id), null);
+  }
+});
+
+test('world locking: only first world unlocked at start; other 5 unlock via completion OR purchase', () => {
+  assert.equal(STARTER_WORLD, 'metro_city');
+  assert.equal(WORLD_PRICES.metro_city, 0);
+
+  const initialWorlds = [STARTER_WORLD];
+  assert.equal(isWorldUnlocked('metro_city', initialWorlds, []), true);
+  for (const worldId of PLAYGROUND_ORDER.slice(1)) {
+    assert.equal(
+      isWorldUnlocked(worldId, initialWorlds, []),
+      false,
+      `World ${worldId} must start locked for new players`
+    );
+    assert.ok(WORLD_PRICES[worldId] > 0, `Locked world ${worldId} must have a CR price`);
+  }
+
+  // Completing stages 1..6 of Marina Crest does NOT unlock Pure Highway yet
+  const metroStages = getStagesForWorld('metro_city').map((s) => s.id);
+  assert.equal(areAllWorldStagesCompleted('metro_city', metroStages.slice(0, 6)), false);
+  assert.equal(isWorldUnlocked('pure_highway', initialWorlds, metroStages.slice(0, 6)), false);
+
+  // Completing all 7 stages of Marina Crest unlocks Pure Highway automatically (only next world)
+  assert.equal(areAllWorldStagesCompleted('metro_city', metroStages), true);
+  assert.equal(getNextWorld('metro_city'), 'pure_highway');
+  assert.equal(isWorldUnlocked('pure_highway', initialWorlds, metroStages), true);
+  assert.equal(isWorldUnlocked('mud_highway', initialWorlds, metroStages), false);
+
+  // Purchasing a later world directly via credits unlocks it even with 0 stages completed
+  assert.equal(isWorldUnlocked('desert_oasis', [STARTER_WORLD, 'desert_oasis'], []), true);
+});
+

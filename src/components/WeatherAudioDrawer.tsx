@@ -1,11 +1,14 @@
 import {
+  CheckCircle2,
   Clock,
   CloudRain,
   CloudSun,
+  Coins,
   Compass,
   Flag,
   Globe,
   Lightbulb,
+  Lock,
   Moon,
   Music,
   Pause,
@@ -21,6 +24,12 @@ import {
   Wind,
   X,
 } from 'lucide-react';
+import { WORLD_PRICES, isWorldUnlocked } from '../game/economy';
+import {
+  getCompletedCountForWorld,
+  getStagesForWorld,
+  isLevelUnlocked,
+} from '../game/levels';
 import { DEFAULT_WEATHER_TIME_HOURS, formatTimeOfDay } from '../game/rendering';
 import {
   ENGINE_SOUND_PROFILES,
@@ -32,10 +41,12 @@ import {
   type GameMode,
   type GraphicsSettings,
   type HeadlightMode,
+  type LevelId,
   type PlaygroundId,
   type WeatherMode,
 } from '../game/types';
 import { WORLD_VISUALS } from './worldVisuals';
+import { WorldThumbnailImage } from './WorldThumbnailImage';
 
 export type ControlDrawerTab = 'worlds' | 'weather' | 'audio';
 
@@ -43,6 +54,10 @@ interface WeatherAudioDrawerProps {
   mode: ControlDrawerTab;
   gameMode: GameMode;
   playground: PlaygroundId;
+  credits: number;
+  unlockedWorlds: PlaygroundId[];
+  completedLevels: LevelId[];
+  selectedLevelId: LevelId;
   weather: WeatherMode;
   autoWeather: boolean;
   audio: AudioSettings;
@@ -51,6 +66,8 @@ interface WeatherAudioDrawerProps {
   headlightsOn: boolean;
   onSelectMode: (mode: GameMode) => void;
   onSelectPlayground: (id: PlaygroundId) => void;
+  onBuyWorld: (id: PlaygroundId) => boolean;
+  onSelectLevel: (id: LevelId) => void;
   onSelectWeather: (w: WeatherMode) => void;
   onToggleAutoWeather: (enabled: boolean) => void;
   onUpdateAudio: (next: AudioSettings) => void;
@@ -90,6 +107,10 @@ export function WeatherAudioDrawer({
   mode,
   gameMode,
   playground,
+  credits,
+  unlockedWorlds,
+  completedLevels,
+  selectedLevelId,
   weather,
   autoWeather,
   audio,
@@ -98,6 +119,8 @@ export function WeatherAudioDrawer({
   headlightsOn,
   onSelectMode,
   onSelectPlayground,
+  onBuyWorld,
+  onSelectLevel,
   onSelectWeather,
   onToggleAutoWeather,
   onUpdateAudio,
@@ -105,6 +128,10 @@ export function WeatherAudioDrawer({
   onSwitchTab,
   onClose,
 }: WeatherAudioDrawerProps) {
+  const activeWorldStages = getStagesForWorld(playground);
+  const unlockedWorldsCount = PLAYGROUND_ORDER.filter((pg) =>
+    isWorldUnlocked(pg, unlockedWorlds, completedLevels)
+  ).length;
   const patchAudio = (partial: Partial<AudioSettings>) => {
     onUpdateAudio({ ...audio, ...partial });
   };
@@ -172,103 +199,192 @@ export function WeatherAudioDrawer({
 
         {/* Body */}
         <div className="p-3 sm:p-4 max-h-[54vh] landscape-drawer-body overflow-y-auto ui-scroll">
-          {mode === 'worlds' && (
-            <div className="space-y-3" data-testid="drawer-playground-picker">
-              {/* Visual Mode Switcher */}
-              <div className="flex items-center justify-between gap-2">
-                <div
-                  className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5 border border-white/10"
-                  data-testid="drawer-mode-switcher"
+          <div className={mode === 'worlds' ? 'space-y-3' : 'hidden'} data-testid="drawer-playground-picker">
+            {/* Visual Mode Switcher */}
+            <div className="flex items-center justify-between gap-2">
+              <div
+                className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5 border border-white/10"
+                data-testid="drawer-mode-switcher"
+              >
+                <button
+                  type="button"
+                  data-mode-btn="race"
+                  onClick={() => onSelectMode('race')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                    gameMode === 'race'
+                      ? 'bg-[#f59e0b] text-[#090c12]'
+                      : 'text-[#cbd5e1] hover:text-white'
+                  }`}
                 >
-                  <button
-                    type="button"
-                    data-mode-btn="race"
-                    onClick={() => onSelectMode('race')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                      gameMode === 'race'
-                        ? 'bg-[#f59e0b] text-[#090c12]'
-                        : 'text-[#cbd5e1] hover:text-white'
-                    }`}
-                  >
-                    <Flag className="w-3.5 h-3.5 shrink-0" />
-                    Race
-                  </button>
-                  <button
-                    type="button"
-                    data-mode-btn="free_roam"
-                    onClick={() => onSelectMode('free_roam')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                      gameMode === 'free_roam'
-                        ? 'bg-[#f59e0b] text-[#090c12]'
-                        : 'text-[#cbd5e1] hover:text-white'
-                    }`}
-                  >
-                    <Compass className="w-3.5 h-3.5 shrink-0" />
-                    Free Roam
-                  </button>
-                </div>
+                  <Flag className="w-3.5 h-3.5 shrink-0" />
+                  Race
+                </button>
+                <button
+                  type="button"
+                  data-mode-btn="free_roam"
+                  onClick={() => onSelectMode('free_roam')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                    gameMode === 'free_roam'
+                      ? 'bg-[#f59e0b] text-[#090c12]'
+                      : 'text-[#cbd5e1] hover:text-white'
+                  }`}
+                >
+                  <Compass className="w-3.5 h-3.5 shrink-0" />
+                  Free Roam
+                </button>
+              </div>
 
-                <span className="font-mono-tech text-[11px] text-[#94a3b8]">
-                  {PLAYGROUND_ORDER.length} Worlds
+              <div className="flex items-center gap-2 font-mono-tech text-[11px] text-[#fbbf24]">
+                <span className="text-[#94a3b8]">{unlockedWorldsCount}/6</span>
+                <span className="flex items-center gap-1 font-bold">
+                  <Coins className="w-3.5 h-3.5" />
+                  {credits.toLocaleString()}
                 </span>
               </div>
+            </div>
 
-              {/* Background Image World Cards (Zero description text!) */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {PLAYGROUND_ORDER.map((pg) => {
-                  const info = PLAYGROUND_SPECS[pg];
-                  const vis = WORLD_VISUALS[pg];
-                  const active = pg === playground;
-                  return (
-                    <button
-                      key={pg}
-                      type="button"
-                      data-playground-btn={pg}
-                      onClick={() => onSelectPlayground(pg)}
-                      className={`group relative h-24 sm:h-28 rounded-xl overflow-hidden border transition-all cursor-pointer text-left ${
-                        active
-                          ? 'border-[#f59e0b] ring-2 ring-[#f59e0b]/45'
-                          : 'border-white/15 hover:border-white/40'
+            {/* Background Image World Cards (Locked / Unlockable via Credits or Progression) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {PLAYGROUND_ORDER.map((pg, idx) => {
+                const info = PLAYGROUND_SPECS[pg];
+                const vis = WORLD_VISUALS[pg];
+                const active = pg === playground;
+                const unlocked = isWorldUnlocked(pg, unlockedWorlds, completedLevels);
+                const price = WORLD_PRICES[pg];
+                const canAfford = credits >= price;
+                const doneCount = getCompletedCountForWorld(pg, completedLevels);
+                return (
+                  <button
+                    key={pg}
+                    type="button"
+                    data-playground-btn={pg}
+                    data-world-unlocked={unlocked ? 'true' : 'false'}
+                    onClick={() => {
+                      if (unlocked) {
+                        onSelectPlayground(pg);
+                      } else {
+                        onBuyWorld(pg);
+                      }
+                    }}
+                    className={`group relative h-24 sm:h-28 rounded-xl overflow-hidden border transition-all cursor-pointer text-left ${
+                      active
+                        ? 'border-[#f59e0b] ring-2 ring-[#f59e0b]/45'
+                        : unlocked
+                          ? 'border-white/15 hover:border-white/40'
+                          : canAfford
+                            ? 'border-[#f59e0b]/45 hover:border-[#f59e0b]'
+                            : 'border-white/10 opacity-85 hover:border-white/25'
+                    }`}
+                  >
+                    <WorldThumbnailImage
+                      src={vis.image}
+                      alt={info.shortName}
+                      accent={vis.accent}
+                      className={`absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+                        unlocked ? '' : 'grayscale-[55%] brightness-75'
                       }`}
-                    >
-                      <img
-                        src={vis.image}
-                        alt={info.shortName}
-                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                      <div
-                        className="absolute inset-0"
-                        style={{
-                          background: active
+                    />
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background: !unlocked
+                          ? 'linear-gradient(180deg, rgba(8,11,16,0.34) 0%, rgba(8,11,16,0.92) 100%)'
+                          : active
                             ? 'linear-gradient(180deg, rgba(8,11,16,0.12) 0%, rgba(8,11,16,0.84) 100%)'
                             : 'linear-gradient(180deg, rgba(8,11,16,0.22) 0%, rgba(8,11,16,0.88) 100%)',
-                        }}
-                      />
-                      <div className="relative h-full p-2.5 flex flex-col justify-between">
-                        <div className="flex items-center justify-between">
+                      }}
+                    />
+                    <div className="relative h-full p-2.5 flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="px-1.5 py-0.5 rounded bg-black/60 text-[#cbd5e1] font-mono-tech text-[9px] font-bold border border-white/10">
+                          {unlocked ? `${doneCount}/7` : `W${idx + 1}`}
+                        </span>
+                        {active ? (
+                          <span className="px-1.5 py-0.5 rounded bg-[#f59e0b] text-[#090c12] font-mono-tech text-[9px] font-extrabold">
+                            ACTIVE
+                          </span>
+                        ) : !unlocked ? (
                           <span
-                            className="w-2 h-2 rounded-full"
-                            style={{ backgroundColor: vis.accent }}
-                          />
-                          {active && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#f59e0b] text-[#090c12] font-mono-tech text-[9px] font-extrabold">
-                              ACTIVE
-                            </span>
-                          )}
-                        </div>
-                        <div className="font-display font-extrabold text-xs sm:text-sm text-[#f8fafc] leading-tight hud-text-stroke">
+                            className={`px-1.5 py-0.5 rounded font-mono-tech text-[9px] font-extrabold flex items-center gap-1 ${
+                              canAfford
+                                ? 'bg-[#f59e0b] text-[#090c12]'
+                                : 'bg-black/75 text-[#fca5a5] border border-red-400/35'
+                            }`}
+                          >
+                            <Lock className="w-2.5 h-2.5" />
+                            {price.toLocaleString()} CR
+                          </span>
+                        ) : doneCount === 7 ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#34d399] shrink-0" />
+                        ) : null}
+                      </div>
+                      <div>
+                        <div className="font-display font-extrabold text-xs sm:text-sm text-[#f8fafc] leading-tight hud-text-stroke truncate">
                           {info.shortName}
                         </div>
+                        {!unlocked && (
+                          <div className="font-mono-tech text-[9px] text-[#cbd5e1]/85 truncate mt-0.5">
+                            {canAfford
+                              ? `Unlock ${price.toLocaleString()} CR`
+                              : `Clear W${idx} 7/7 or ${price.toLocaleString()} CR`}
+                          </div>
+                        )}
                       </div>
-                    </button>
-                  );
-                })}
-              </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          )}
 
-          {mode === 'weather' && (
-            <div className="space-y-3">
+            {gameMode === 'race' && (
+              <div className="pt-2 border-t border-white/10">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="font-display text-[11px] font-bold text-[#f8fafc]">
+                    {PLAYGROUND_SPECS[playground].shortName} Stages
+                  </span>
+                  <span className="font-mono-tech text-[10px] text-[#94a3b8]">
+                    {getCompletedCountForWorld(playground, completedLevels)}/7 Completed
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-1.5" data-testid="drawer-stage-strip">
+                  {activeWorldStages.map((lvl) => {
+                    const stUnlocked = isLevelUnlocked(lvl.id, completedLevels);
+                    const stDone = completedLevels.includes(lvl.id);
+                    const stSelected = lvl.id === selectedLevelId;
+                    return (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        data-drawer-stage={lvl.id}
+                        onClick={() => onSelectLevel(lvl.id)}
+                        title={`S${lvl.number}: ${lvl.name}`}
+                        className={`h-9 rounded-lg border font-mono-tech text-[11px] font-bold flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                          stSelected
+                            ? 'bg-[#f59e0b] text-[#090c12] border-[#f59e0b]'
+                            : stUnlocked
+                              ? 'bg-white/[0.05] text-[#f8fafc] border-white/15 hover:bg-white/[0.12]'
+                              : 'bg-white/[0.02] text-[#64748b] border-white/5 opacity-60'
+                        }`}
+                      >
+                        {stUnlocked ? (
+                          <>
+                            <span>S{lvl.number}</span>
+                            {stDone && !stSelected && (
+                              <span className="text-[#34d399] text-[10px]">✓</span>
+                            )}
+                          </>
+                        ) : (
+                          <Lock className="w-3 h-3" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className={mode === 'weather' ? 'space-y-3' : 'hidden'}>
               {/* Visual Icon Weather Grid */}
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {WEATHER_TILES.map((tile) => {
@@ -381,11 +497,12 @@ export function WeatherAudioDrawer({
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+          </div>
 
-          {mode === 'audio' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4" data-testid="audio-mixer-panel">
+          <div
+            className={mode === 'audio' ? 'grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4' : 'hidden'}
+            data-testid="audio-mixer-panel"
+          >
               {/* Left: Sleek Visual In-Car Radio Player */}
               <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 flex flex-col justify-between gap-3">
                 <div className="flex items-center justify-between gap-2">
@@ -552,8 +669,7 @@ export function WeatherAudioDrawer({
                   ))}
                 </div>
               </div>
-            </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

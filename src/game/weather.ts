@@ -66,7 +66,8 @@ export interface WeatherController {
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     hdrBank: DesertHdrEnvironmentBank,
-    terrainMaterial: THREE.MeshStandardMaterial
+    terrainMaterial: THREE.MeshStandardMaterial,
+    snap?: boolean
   ) => WeatherMode;
   dispose: () => void;
 }
@@ -503,17 +504,17 @@ export function createWeatherController(
       }
     },
 
-    update(dt, playerX, playerZ, renderer, targetScene, hdrBank, terrainMaterial) {
+    update(dt, playerX, playerZ, renderer, targetScene, hdrBank, terrainMaterial, snap = false) {
       controller.lightningTriggered = false;
 
       // 1. Dynamic 24-hour Day/Night Cycle progression
-      if (dayNightCycle) {
+      if (dayNightCycle && !snap) {
         timeOfDayHours = (timeOfDayHours + dt * DAY_NIGHT_HOURS_PER_SEC) % 24;
         controller.timeOfDayHours = timeOfDayHours;
       }
 
       // 2. Optional Automatic Weather Cycle across all 5 UAE desert conditions
-      if (autoCycle) {
+      if (autoCycle && !snap) {
         cycleTimer += dt;
         if (cycleTimer >= 28) {
           cycleTimer = 0;
@@ -533,7 +534,7 @@ export function createWeatherController(
         skyUniforms.uTime.value
       );
       controller.atmosphere = target;
-      const alpha = 1 - Math.exp(-5.0 * dt);
+      const alpha = snap ? 1 : 1 - Math.exp(-5.0 * dt);
 
       // Smooth atmospheric sky, fog, sun, bounce fill & hemisphere interpolation
       skyUniforms.uTopColor.value.lerp(_cA.setHex(target.skyTopHex), alpha);
@@ -577,7 +578,9 @@ export function createWeatherController(
         target.autoHeadlightStrength,
         headlightMode
       );
-      curHeadlights += (desiredHeadlights - curHeadlights) * (1 - Math.exp(-6.5 * dt));
+      curHeadlights = snap
+        ? desiredHeadlights
+        : curHeadlights + (desiredHeadlights - curHeadlights) * (1 - Math.exp(-6.5 * dt));
 
       // Dynamic Shamal wind gusts & shifting desert wind vector
       windGustPhase += dt * (0.65 + curSand * 1.15);
