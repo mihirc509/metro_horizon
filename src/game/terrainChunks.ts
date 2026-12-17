@@ -949,7 +949,7 @@ export function createTerrainChunkManager(renderer: THREE.WebGLRenderer): Terrai
           float asphaltMask = 0.0;
 
           if (uPlaygroundMode >= 4.5) {
-            // Marina Crest City: 4-lane asphalt boulevards, warm golden markings, limestone marina promenade,
+            // Metro Horizon City: 4-lane asphalt boulevards, warm golden markings, limestone marina promenade,
             // emerald palm plaza grass, turquoise seabed & coastal sandstone-slate mountain ridges!
             float dxW = abs(vWorldPos.x + 96.0);
             float dxC = abs(vWorldPos.x);

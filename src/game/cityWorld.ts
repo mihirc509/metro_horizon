@@ -3,12 +3,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { StaticObstacle } from './terrain';
 
 /**
- * Marina Crest City — Spatial Street Grid Constants (Shared by Terrain, Shader, Colliders & 3D World)
+ * Metro Horizon City — Spatial Street Grid Constants (Shared by Terrain, Shader, Colliders & 3D World)
  *
  * All main avenues are wide 4-lane asphalt corridors:
- * - N-S Avenues: x = -96 (Crest Foothills Ave), x = 0 (Marina Crest Blvd), x = 96 (Bayfront Palm Walk)
+ * - N-S Avenues: x = -96 (Crest Foothills Ave), x = 0 (Metro Horizon Blvd), x = 96 (Bayfront Palm Walk)
  * - E-W Streets: z = -180 (North Skyline), z = -90 (Downtown Cross), z = 0 (Plaza Blvd),
- *                z = 90 (Harbor Way), z = 160 (Marina Loop)
+ *                z = 90 (Harbor Way), z = 160 (Metro Loop)
  * - East of x = 114: Turquoise Marina Bay, Luxury Yachts, Piers & Cable-Stayed Harbor Bridge
  * - Perimeter & Across-the-Bay: Dramatic Coastal Mountain Ranges & Palm Foothills
  */
@@ -76,7 +76,7 @@ export const CITY_BUILDINGS: CityBuildingSpec[] = (() => {
         const w = 18 + r1 * 6.0;
         const d = Math.min(bandSpanZ - 6, 18 + r2 * 9.5);
 
-        // Hero signature Marina Crest skyline towers: twisted helical towers & tapered spires
+        // Hero signature Metro Horizon skyline towers: twisted helical towers & tapered spires
         let style: CityBuildingSpec['style'];
         if (
           (xb === 1 && s === 1 && (zb === 1 || zb === 2)) ||
@@ -601,7 +601,7 @@ export interface MetroCityWorldHandle {
 }
 
 /**
- * Builds the complete 3D Marina Crest City architecture: golden-lit glass & twisted/tapered
+ * Builds the complete 3D Metro Horizon City architecture: golden-lit glass & twisted/tapered
  * skyscrapers, coastal mountain amphitheater, turquoise yacht marina + 7 luxury yachts + piers,
  * cable-stayed bay bridge, feathery tropical palm boulevards, and warm coastal streetlamps.
  */
@@ -1012,7 +1012,7 @@ export function createMetroCityWorld(renderer: THREE.WebGLRenderer): MetroCityWo
   bollardInst.computeBoundingSphere();
   group.add(pierInst, bollardInst);
 
-  // 7 Luxury White Motor Yachts moored along Marina Crest Cove & cruising in the turquoise bay
+  // 7 Luxury White Motor Yachts moored along Metro Horizon Cove & cruising in the turquoise bay
   const yachtHullGeo = trackGeo(createYachtHullGeometry());
   const yachtWhiteMat = trackMat(
     new THREE.MeshPhysicalMaterial({
@@ -1077,7 +1077,7 @@ export function createMetroCityWorld(renderer: THREE.WebGLRenderer): MetroCityWo
     yachtNodes.push({ root: yg, phase: ys.phase });
   }
 
-  // Iconic Cable-Stayed Harbor Bridge spanning across Marina Crest Bay (x = 174)
+  // Iconic Cable-Stayed Harbor Bridge spanning across Metro Horizon Bay (x = 174)
   const bridgeGroup = new THREE.Group();
   bridgeGroup.position.set(174, CITY_WATER_Y, -40);
   const deck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(12, 1.8, 440)), whiteBridgeMat);

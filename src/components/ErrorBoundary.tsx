@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   public componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('Marina Crest ErrorBoundary caught error:', error, info.componentStack);
+    console.error('Metro Horizon ErrorBoundary caught error:', error, info.componentStack);
   }
 
   private handleReload = (): void => {

@@ -1140,8 +1140,8 @@ export function isInRepairZone(x: number, z: number): boolean {
 }
 
 const CITY_LANDMARKS: { name: string; x: number; z: number }[] = [
-  { name: 'Marina Crest Blvd', x: 0, z: 0 },
-  { name: 'Marina Crest Tower District', x: 0, z: -150 },
+  { name: 'Metro Horizon Blvd', x: 0, z: 0 },
+  { name: 'Metro Horizon Tower District', x: 0, z: -150 },
   { name: 'Palm Oasis Plaza', x: -48, z: -45 },
   { name: 'Marina Yacht Harbor', x: 118, z: -45 },
   { name: 'Marina Bay Cable Bridge', x: 112, z: 60 },
@@ -1411,7 +1411,7 @@ const PLAYGROUND_FREE_ROAM_GATES: Record<Exclude<PlaygroundId, 'desert_oasis'>, 
     { id: 0, name: 'Bayfront Palm Walk', x: 96, z: -45, radius: 11.5 },
     { id: 1, name: 'Yacht Harbor Corner', x: 96, z: -178, radius: 12.0 },
     { id: 2, name: 'Skyline Plaza North', x: 0, z: -178, radius: 12.0 },
-    { id: 3, name: 'Marina Crest Straight', x: 0, z: -76, radius: 11.5 },
+    { id: 3, name: 'Metro Horizon Straight', x: 0, z: -76, radius: 11.5 },
     { id: 4, name: 'Palm Park Chicane', x: -96, z: -88, radius: 12.0 },
     { id: 5, name: 'Crest Foothills Blvd', x: -96, z: 90, radius: 12.0 },
     { id: 6, name: 'South Harbor Crossing', x: 0, z: 90, radius: 11.5 },

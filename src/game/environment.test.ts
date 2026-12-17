@@ -251,14 +251,14 @@ describe('5 Free-Roam Playgrounds & Mixed Sun/Rain Playground Weather', () => {
 
     try {
       setActivePlayground('metro_city');
-      assert.equal(surfaceTypeAt(0, 8), 'asphalt', 'Marina Crest Blvd spawn must be asphalt');
+      assert.equal(surfaceTypeAt(0, 8), 'asphalt', 'Metro Horizon Blvd spawn must be asphalt');
       assert.equal(surfaceTypeAt(96, -90), 'asphalt', 'Bayfront intersection must be asphalt');
       assert.ok(
         Math.abs(terrainHeightFast(0, 8) - terrainHeightFast(96, -90)) < 0.05,
-        'Downtown Marina Crest grid must be flat and level'
+        'Downtown Metro Horizon grid must be flat and level'
       );
       assert.ok(terrainHeightFast(170, 0) < 0.5, 'Marina Bay water east of seawall must drop below street level');
-      assert.ok(terrainHeightFast(-245, 0) > 20, 'West coastal mountains behind Marina Crest must rise prominently');
+      assert.ok(terrainHeightFast(-245, 0) > 20, 'West coastal mountains behind Metro Horizon must rise prominently');
       assert.ok(terrainHeightFast(0, -305) > 20, 'North skyline backdrop mountains must rise prominently');
       assert.ok(terrainHeightFast(305, 0) > 10, 'Across-the-bay coastal mountains must rise above bay water');
     } finally {

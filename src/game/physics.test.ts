@@ -959,21 +959,21 @@ test('Active ESC high-speed stability: fast lane change on Metro City asphalt st
   }
 });
 
-test('Trees and street lights collide solidly across Marina Crest, Dubai Oasis, and highways', () => {
+test('Trees and street lights collide solidly across Metro Horizon, Dubai Oasis, and highways', () => {
   try {
-    // 1. Marina Crest: every palm tree and street light is registered in STATIC_OBSTACLES
+    // 1. Metro Horizon: every palm tree and street light is registered in STATIC_OBSTACLES
     setActivePlayground('metro_city');
     const tuning = { ...VEHICLE_SPECS.land_cruiser.defaultTuning };
 
     const samplePalm = CITY_PALM_TREES[0];
     const palmObs = STATIC_OBSTACLES.find((o) => o.id === samplePalm.id);
-    assert.ok(palmObs && palmObs.kind === 'palm', 'Marina Crest palm tree must have a palm obstacle collider');
+    assert.ok(palmObs && palmObs.kind === 'palm', 'Metro Horizon palm tree must have a palm obstacle collider');
 
     const sampleLamp = CITY_STREET_LAMPS[0];
     const lampObs = STATIC_OBSTACLES.find((o) => o.id === sampleLamp.id);
-    assert.ok(lampObs && lampObs.kind === 'pillar', 'Marina Crest street light must have a pillar obstacle collider');
+    assert.ok(lampObs && lampObs.kind === 'pillar', 'Metro Horizon street light must have a pillar obstacle collider');
 
-    // Driving directly into a Marina Crest palm tree collides solidly with wood impact & blocks pass-through
+    // Driving directly into a Metro Horizon palm tree collides solidly with wood impact & blocks pass-through
     const palmCar = createVehicleState('land_cruiser', tuning, palmObs.x, palmObs.z + 4.5, 0);
     palmCar.vz = -16;
     let palmHit = false;
@@ -986,7 +986,7 @@ test('Trees and street lights collide solidly across Marina Crest, Dubai Oasis, 
         break;
       }
     }
-    assert.equal(palmHit, true, 'Driving into a Marina Crest palm tree must register a solid collision');
+    assert.equal(palmHit, true, 'Driving into a Metro Horizon palm tree must register a solid collision');
     assert.equal(palmMat, 'wood', 'Palm tree collision must report wood material');
     assert.ok(palmCar.damage.overall < 100, 'Palm collision must damage vehicle');
     assert.ok(
@@ -994,7 +994,7 @@ test('Trees and street lights collide solidly across Marina Crest, Dubai Oasis, 
       'Car must not pass through palm trunk center'
     );
 
-    // Driving directly into a Marina Crest street light collides solidly with metal impact & blocks pass-through
+    // Driving directly into a Metro Horizon street light collides solidly with metal impact & blocks pass-through
     const lampCar = createVehicleState('land_cruiser', tuning, lampObs.x, lampObs.z + 4.5, 0);
     lampCar.vz = -16;
     let lampHit = false;
@@ -1007,7 +1007,7 @@ test('Trees and street lights collide solidly across Marina Crest, Dubai Oasis, 
         break;
       }
     }
-    assert.equal(lampHit, true, 'Driving into a Marina Crest street light must register a solid collision');
+    assert.equal(lampHit, true, 'Driving into a Metro Horizon street light must register a solid collision');
     assert.equal(lampMat, 'metal', 'Street light collision must report metal material');
     assert.ok(lampCar.damage.overall < 100, 'Street light collision must damage vehicle');
     assert.ok(

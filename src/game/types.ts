@@ -55,8 +55,8 @@ export interface PlaygroundSpec {
 export const PLAYGROUND_SPECS: Record<PlaygroundId, PlaygroundSpec> = {
   metro_city: {
     id: 'metro_city',
-    name: 'Marina Crest City',
-    shortName: 'Marina Crest',
+    name: 'Metro Horizon City',
+    shortName: 'Metro Horizon',
     desc: 'Golden coastal boulevard with palm-lined skyline, turquoise yacht marina & mountain backdrop',
     defaultWeather: 'desert_sunset',
   },

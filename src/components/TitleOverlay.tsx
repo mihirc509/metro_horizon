@@ -147,7 +147,7 @@ export function TitleOverlay({
           </svg>
           <div className="min-w-0">
             <h1 className="font-display text-lg sm:text-3xl font-extrabold tracking-tight text-[#f8fafc] leading-none hud-text-stroke truncate">
-              MARINA <span className="text-[#f59e0b]">CREST</span>
+              METRO <span className="text-[#f59e0b]">HORIZON</span>
             </h1>
             <div className="mt-0.5 text-[11px] sm:text-xs font-medium text-[#cbd5e1] hud-text-stroke truncate">
               {activeSpec.shortName}

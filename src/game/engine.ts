@@ -412,7 +412,7 @@ export class OffroadGameEngine {
     this.scene.environment = this.hdrBank.getTexture('sunny');
     this.scene.environmentIntensity = 1.05;
 
-    // Initialize into the selected stage's world (Marina Crest by default)
+    // Initialize into the selected stage's world (Metro Horizon by default)
     const startWorld = this.activeLevel.playgroundId;
     setActivePlayground(startWorld);
     this.playgroundId = startWorld;

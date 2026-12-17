@@ -62,7 +62,7 @@ export function computeTrackLengthKm(gates: readonly LevelGate[], laps: number):
 type RawStageSpec = Omit<LevelDefinition, 'trackLengthKm'>;
 
 // ============================================================================
-// WORLD 1: MARINA CREST CITY (7 Stages)
+// WORLD 1: Metro Horizon CITY (7 Stages)
 // Unobstructed avenue/street corridors: N-S x in {-96, 0, 96}, E-W z in {-180, -90, 0, 90, 160}
 // ============================================================================
 const METRO_CITY_SPECS: RawStageSpec[] = [
@@ -71,7 +71,7 @@ const METRO_CITY_SPECS: RawStageSpec[] = [
     playgroundId: 'metro_city',
     number: 1,
     name: 'Bayfront Palm Sprint',
-    region: 'Marina Crest East & Midtown',
+    region: 'Metro Horizon East & Midtown',
     description: 'Clean downtown coastal loop along Bayfront Palm Walk and Midtown Blvd.',
     terrainSummary: 'Coastal Asphalt',
     laps: 1,
@@ -261,7 +261,7 @@ const METRO_CITY_SPECS: RawStageSpec[] = [
     id: 'mc_7_marina_championship',
     playgroundId: 'metro_city',
     number: 7,
-    name: 'Marina Crest Grand Prix',
+    name: 'Metro Horizon Grand Prix',
     region: 'Full Coastal City Perimeter',
     description: '2-lap city championship across every grand boulevard. Podium unlocks Pure Highway.',
     terrainSummary: '2-Lap City Finale',

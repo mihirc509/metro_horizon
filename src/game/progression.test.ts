@@ -293,12 +293,12 @@ test('world locking: only first world unlocked at start; other 5 unlock via comp
     assert.ok(WORLD_PRICES[worldId] > 0, `Locked world ${worldId} must have a CR price`);
   }
 
-  // Completing stages 1..6 of Marina Crest does NOT unlock Pure Highway yet
+  // Completing stages 1..6 of Metro Horizon does NOT unlock Pure Highway yet
   const metroStages = getStagesForWorld('metro_city').map((s) => s.id);
   assert.equal(areAllWorldStagesCompleted('metro_city', metroStages.slice(0, 6)), false);
   assert.equal(isWorldUnlocked('pure_highway', initialWorlds, metroStages.slice(0, 6)), false);
 
-  // Completing all 7 stages of Marina Crest unlocks Pure Highway automatically (only next world)
+  // Completing all 7 stages of Metro Horizon unlocks Pure Highway automatically (only next world)
   assert.equal(areAllWorldStagesCompleted('metro_city', metroStages), true);
   assert.equal(getNextWorld('metro_city'), 'pure_highway');
   assert.equal(isWorldUnlocked('pure_highway', initialWorlds, metroStages), true);
